@@ -12,10 +12,13 @@ const FRAME = {
   hagampo: [126.204, 36.896, 2.8], deogyudae: [127.777, 35.8922, 4], baegundong: [128.13, 35.809, 5], datdonjae: [128.0926, 36.846, 4], sagimak: [126.968, 37.67, 5], guryong: [128.0506, 37.395, 6],
   sogeumgang: [128.69, 37.812, 5], somakgol: [127.8159, 35.3507, 4], dalgung: [127.5577, 35.3546, 4], gyeongju: [129.216, 35.836, 2.2], bulguksa: [129.337, 35.79, 4],
   seongsan: [126.94, 33.459, 2.2, 325], jeonju: [127.152, 35.815, 1.6], gamcheon: [129.0106, 35.0975, 1.6], yonggungsa: [129.2225, 35.189, 1.8], suncheonman: [127.509, 34.88, 4],
-  dodam: [128.344, 37.0, 2.4], seongsu: [127.052, 37.544, 2.2], anmok: [128.9475, 37.7715, 2.4], odongdo: [127.762, 34.745, 2.6], hwaseong: [127.0145, 37.286, 2.4], changdeok: [126.992, 37.579, 2],
+  dodam: [128.3435, 37.0001, 1.3, 275], seongsu: [127.052, 37.544, 2.2], anmok: [128.9475, 37.7715, 2.4], odongdo: [127.762, 34.745, 2.6], hwaseong: [127.0145, 37.286, 2.4], changdeok: [126.992, 37.579, 2],
 };
 // 입구 좌표로는 알아보기 어려운 곳: 성산은 주차장, 오동도는 섬에 차를 세운다
-const PARK = { seongsan: [126.9349, 33.4623], odongdo: [127.7663, 34.7447] };
+const PARK = { seongsan: [126.9349, 33.4623], odongdo: [127.7663, 34.7447], dodam: [128.3420, 36.9995] };
+// 땅 높이 자료에 안 잡히는 강 가운데 바위: OpenStreetMap 윤곽 번호와 물 위로 솟은 높이(m).
+// 가운데 장군봉은 15~20m로 알려져 있고, 양옆 바위의 높이는 윤곽 크기에 맞춘 어림이다. 셋째 값은 정자가 있는 바위.
+const ROCKS = { dodam: [[664125939, 18, 1], [664125938, 9, 0], [664125940, 10, 0]] };
 const N = 128, PX = 1024; // 땅 높이 칸 수, 그림 크기
 
 // 지도 자료를 받는다. 받은 것은 브라우저에 넣어 두고 다시 쓰며, 서버가 바쁘면 30초, 거절하면 2분씩 기다린다.
@@ -215,10 +218,11 @@ async function spot(id, p) {
     else for (let r = 0; r < V; r++) for (let c = 0; c < V; c++) { const w = Math.max(0, h[r * V + c] - (low + top) / 2); fx += (c - N / 2) * w; fy += (r - N / 2) * w; }
   }
   const az = eye === undefined ? Math.round((Math.atan2(-fx, -fy) * 180) / Math.PI) : eye;
+  const rocks = (ROCKS[id] || []).map(([n, tall, hut]) => { const e = o.elements.find((x) => x.id === n); if (!e) throw new Error('바위 윤곽 없음'); const b = boxOf(line(e.geometry)); return [m(b.x), m(b.y), Math.round(b.w * mpp), Math.round(b.d * mpp), Math.round((b.t * 180) / Math.PI), tall, hut]; });
   let bin = ''; for (const b of out) bin += String.fromCharCode(b);
   const blob = await cv.convertToBlob({ type: 'image/webp', quality: 0.82 });
   const img = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
-  const body = { km, n: N, az, at: [m(X((PARK[id] || p.at)[0])), m(Y((PARK[id] || p.at)[1]))], h: btoa(bin), homes, trees, walls, peaks, img };
+  const body = { km, n: N, az, at: [m(X((PARK[id] || p.at)[0])), m(Y((PARK[id] || p.at)[1]))], h: btoa(bin), homes, trees, walls, peaks, img, ...(rocks.length && { rocks }) };
   const r = await save(`spot-${id}.json`, body);
   if (!r.ok) throw new Error('저장 ' + r.status);
   return { kb: Math.round(JSON.stringify(body).length / 1024), top: Math.round(top), low: Math.round(low), sea: Math.round((wet / PX / PX) * 100), homes: homes.length, all: list.length, trees: trees.length / 2, walls: walls.length, peaks: peaks.map((x) => x[0] + x[3]).join(' '), az };

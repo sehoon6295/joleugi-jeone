@@ -121,3 +121,8 @@ footer p + p { margin-top: 8px; }
   .field:nth-child(3)::before { display: none; }
   .field:nth-child(n+3) { box-shadow: 0 -1px var(--line); }
 }
+@media (max-width: 345px) {
+  .views { left: 8px; }
+  .views button { padding: 0 7px; font-size: 14px; }
+  #play { right: 8px; padding: 0 12px; font-size: 14px; }
+}

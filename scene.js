@@ -169,8 +169,31 @@ function spotScene() {
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
   scene.add(sun, hemi, hold);
   const car = makeCar(); car.scale.setScalar(0.24); scene.add(car);
-  const pin = new T.Vector3(), glow = []; // glow: 밤에 불이 켜지는 재료
-  let az = 0, base = 0, peaks = [], ready = false, job = 0, low0 = 0.6;
+  const pin = new T.Vector3(), mark = new T.Vector3(), glow = []; // mark: 여행지 이름표 자리
+  // 강 가운데 바위. 아래는 넓고 위로 갈수록 좁아지며, 꼭대기 쪽에 풀과 소나무가 있다.
+  function crag(w, tall, d, k) {
+    const A = 11, R = [[-0.25, 1], [0, 0.96], [0.16, 0.86], [0.36, 0.68], [0.58, 0.5], [0.8, 0.3], [0.94, 0.13]], pos = [], col = [];
+    const at = (r, a) => { const q = R[r][1] * (0.84 + 0.32 * hash((a % A) + r * 17, k)), t = ((a + (r % 2) / 2) / A) * Math.PI * 2; return [(Math.cos(t) * q * w) / 2, (R[r][0] + (r > 1 ? (hash((a % A) + r * 5, k + 3) - 0.5) * 0.09 : 0)) * tall, (Math.sin(t) * q * d) / 2]; };
+    const face = (a, b, c, up, n) => { const f = C(up > 0.5 && hash(n, k + 7) < up ? '#7f9c63' : ['#b9b2a2', '#a49d8f', '#c6bfae'][Math.floor(hash(n, k + 9) * 3)]); for (const p of [a, b, c]) { pos.push(...p); col.push(f.r, f.g, f.b); } };
+    for (let r = 0; r + 1 < R.length; r++) for (let a = 0; a < A; a++) {
+      const s = r % 2, p = at(r, a), q = at(r, a + 1), x = at(r + 1, a), y = at(r + 1, a + 1);
+      if (s) { face(p, x, y, R[r][0], r * 40 + a); face(p, y, q, R[r][0], r * 40 + a + 20); } else { face(p, x, q, R[r][0], r * 40 + a); face(q, x, y, R[r][0], r * 40 + a + 20); }
+    }
+    for (let a = 0; a < A; a++) face(at(R.length - 1, a), [0, tall, 0], at(R.length - 1, a + 1), 0.7, 900 + a);
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    return new T.Mesh(g, flat('#ffffff', { vertexColors: true, side: T.DoubleSide }));
+  }
+  // 육각 정자
+  function arbor(s) {
+    const g = new T.Group(), put = (geo, color, y) => { const m = new T.Mesh(geo, flat(color)); m.position.y = y * s; g.add(m); return m; };
+    put(new T.CylinderGeometry(0.5 * s, 0.55 * s, 0.5 * s, 6), '#cfc7b4', -0.1);
+    for (let i = 0; i < 6; i++) { const m = put(new T.CylinderGeometry(0.06 * s, 0.06 * s, 0.75 * s, 5), '#c8583c', 0.5), t = (i / 6) * Math.PI * 2; m.position.x = Math.sin(t) * 0.4 * s; m.position.z = Math.cos(t) * 0.4 * s; }
+    put(new T.ConeGeometry(0.85 * s, 0.5 * s, 6), '#6d7a80', 1.1);
+    return g;
+  }
+  // glow: 밤에 불이 켜지는 재료
+  let az = 0, base = 0, peaks = [], ready = false, job = 0, low0 = 0.6, near = 0; // near: 바위처럼 작은 볼거리는 끝까지 가까이서 보여 준다
   const cut = (m) => {
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisc = position.xz;');
@@ -243,8 +266,20 @@ function spotScene() {
     pin.set(px, Y(px, pz) + 0.02, pz);
     base = (j.az * Math.PI) / 180; az = 0; low0 = hi - lo > 350 ? 0.52 : 0.66;
     sun.position.set(Math.sin(base - 1.75) * 12, 9, Math.cos(base - 1.75) * 12); // 옆에서 비춰 그늘이 지게 한다
+    mark.copy(pin); near = j.rocks ? 1 : 0; car.scale.setScalar(near ? 0.15 : 0.24);
+    // 바위는 실제 자리와 윤곽 크기를 따르되 잘 보이게 두 배쯤 키우고, 겹치지 않게 사이도 벌린다
+    if (j.rocks) {
+      const [mx, mz] = j.rocks[0], big = 1.9, gap = 1.75;
+      j.rocks.forEach(([rx, rz, w, d, t, tall, hut], i) => {
+        const x = X(mx + (rx - mx) * gap), z = X(mz + (rz - mz) * gap), a = (w / 1000) * S * big, c = (d / 1000) * S * big, b = tall * up * 2.4, yy = Y(X(rx), X(rz));
+        const one = crag(a, b, c, i + 1); one.position.set(x, yy, z); one.rotation.y = (-t * Math.PI) / 180; hold.add(one);
+        for (let n = 0; n < (hut ? 7 : 3); n++) { const q = hash(n, i + 20) * Math.PI * 2, m = 0.1 + hash(n, i + 30) * 0.12, tr = new T.Mesh(new T.ConeGeometry(0.06, 0.17, 6).translate(0, 0.085, 0), flat(PINE[n % 4])); tr.position.set(x + Math.cos(q) * a * m, yy + b * (0.93 - m * 1.6), z + Math.sin(q) * c * m); hold.add(tr); }
+        if (hut) { const h2 = arbor(0.2), q = base + 0.95; h2.position.set(x + Math.sin(q) * a * 0.4, yy + b * 0.4, z + Math.cos(q) * a * 0.4); hold.add(h2); mark.set(x, yy + b + 0.12, z); }
+      });
+      hold.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.material.flatShading) o.castShadow = o.receiveShadow = true; });
+    }
     car.position.copy(pin); car.rotation.y = base + 0.7;
-    peaks = j.peaks.filter((q) => /(봉|산|단|대|암|바위|오름|령|정상|\))$/.test(q[0])).slice(0, 2).map(([n, a, b, t]) => ({ text: t ? `${n} ${t.toLocaleString()}m` : n, p: new T.Vector3(X(a), Y(X(a), X(b)) + 0.05, X(b)) }));
+    peaks = j.peaks.filter((q) => !j.rocks && /(봉|산|단|대|암|바위|오름|령|정상|\))$/.test(q[0])).slice(0, 2).map(([n, a, b, t]) => ({ text: t ? `${n} ${t.toLocaleString()}m` : n, p: new T.Vector3(X(a), Y(X(a), X(b)) + 0.05, X(b)) }));
     ready = true;
     return true;
   }
@@ -254,12 +289,13 @@ function spotScene() {
     // t는 0(자동차 가까이)에서 1(전체 모습)
     place(w, h, sk, t, top, low) {
       sun.intensity = sk.sun; hemi.intensity = sk.amb * 1.05; for (const m of glow) m.emissiveIntensity = sk.night * 0.26;
-      const k = ease(t), half = (cam.fov * Math.PI) / 360, room = (h - top - low) / h, d = mix(9, Math.max((RAD * 0.7) / (Math.tan(half) * room), (RAD * 0.98) / (Math.tan(half) * (w / h))), k), e = mix(0.34, low0, k), a = base + az + (1 - k) * 0.7;
-      aim.copy(pin).multiplyScalar(1 - k);
+      const k = ease(t), half = (cam.fov * Math.PI) / 360, room = (h - top - low) / h, d = mix(9, Math.max((RAD * 0.7) / (Math.tan(half) * room), (RAD * 0.98) / (Math.tan(half) * (w / h))) * (near ? 0.44 : 1), k), e = mix(near ? 0.5 : 0.34, near ? 0.5 : low0, k), a = base + az + (1 - k) * 0.7;
+      aim.copy(mark).multiplyScalar(near || 1 - k);
+      if (near) aim.add(v.set(Math.sin(a) * 1.5, -0.4, Math.cos(a) * 1.5)); // 단추에 가리지 않게 바위를 화면 위쪽에 둔다
       eye.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d).add(aim);
       cam.aspect = w / h; cam.position.copy(eye); cam.lookAt(aim); cam.setViewOffset(w, h, 0, -(top - low) / 2, w, h);
     },
-    spots(w, h) { return [pin, ...peaks.map((q) => q.p)].map((q) => { v.copy(q).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; }); },
+    spots(w, h) { return [mark, ...peaks.map((q) => q.p)].map((q) => { v.copy(q).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; }); },
   };
 }
 
