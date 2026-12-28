@@ -38,15 +38,15 @@ async function getRests() {
   return rests;
 }
 
-// 휴게소까지 새로 받으려면 build(true)
+// 휴게소까지 새로 받으려면 build(true). 새로 받으면 rests.json 네 번째 칸은 사라진다. (1: 길 바로 위로 옮길 곳, 2: 국도변 휴게소라 고속도로에서 못 들어가는 곳).
 async function build(fresh) {
-  const rests = fresh ? await getRests() : (await json('../data/rests.json')).map(([n, x, y]) => ({ n, p: [x, y] }));
+  const rests = fresh ? await getRests() : (await json('../data/rests.json')).map(([n, x, y, on]) => ({ n, p: [x, y], on }));
   const places = await getPlaces();
   if (!rests || !Object.keys(places).length) { state.step = '자료 없음'; return; }
-  const out = { made: new Date().toISOString().slice(0, 10), origins: {}, places: {}, routes: {} };
+  const out = { made: new Date().toISOString().slice(0, 10), origins: {}, starts: {}, places: {}, routes: {} };
   const lines = {}; // 길 모양은 지도에서만 쓰므로 출발지별 파일로 나눈다
   Object.assign(state, { failed: [], ferry: [], snap: {}, out });
-  for (const [k, v] of Object.entries(ORIGINS)) out.origins[k] = v[0];
+  for (const [k, v] of Object.entries(ORIGINS)) { out.origins[k] = v[0]; out.starts[k] = v[1]; }
   for (const [k, v] of Object.entries(places)) out.places[k] = { name: v.name, at: v.at, jeju: v.jeju ? 1 : 0 };
   for (const [ok, ov] of Object.entries(ORIGINS)) for (const [pk, pv] of Object.entries(places)) {
     if ((ok === 'jeju') !== !!pv.jeju) continue;

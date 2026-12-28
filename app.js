@@ -289,6 +289,19 @@
     more.hidden = !showAll && route.rests.length <= list.length;
     more.textContent = showAll ? '추천한 곳만 보기' : `쉴 곳 ${route.rests.length}곳 모두 보기`;
     more.setAttribute('aria-expanded', showAll);
+    drawGo();
+  }
+  // 고른 쉴 곳을 경유지로 담아 카카오맵 길찾기를 연다. 키는 필요 없고, 앱이 없으면 웹으로 열린다. 경유지는 5곳까지 받는다.
+  const VIA = 5;
+  function drawGo() {
+    const from = $('from').value, to = data.places[$('to').value], at = from === 'here' ? here && here.at : (data.starts || {})[from];
+    $('go').hidden = !at;
+    if (!at) return;
+    const picked = route.rests.filter((r) => stops.has(r[0]) && r.length > 3), via = picked.slice(0, VIA);
+    const spot = (name, [x, y]) => `${encodeURIComponent(name.replace(/[,/]/g, ' '))},${y},${x}`;
+    $('golink').href = `https://map.kakao.com/link/by/car/${[spot(from === 'here' ? '출발' : data.origins[from], at), ...via.map((r) => spot(r[1], [r[2], r[3]])), spot(to.name, to.at)].join('/')}`;
+    const names = via.length > 2 ? `${via[0][1]} 등 ${via.length}곳` : via.map((r) => r[1]).join(', ');
+    $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${to.name}까지 가는 길을 엽니다.` : `쉴 곳을 고르면 들르는 길로 엽니다.`}${picked.length > VIA ? ` 들를 곳은 앞의 ${VIA}곳까지만 담겨요.` : ''} 길과 시간은 그때 교통 상황에 따라 다를 수 있어요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
   }
   function drawAlt() {
     const all = current(), box = $('alt');
@@ -404,7 +417,7 @@
     if (!j.routes || !j.routes.length || j.waypoints[0].distance > 3000) throw fail('가까운 도로를 찾지 못했어요. 도시를 골라 주세요.');
     if (!rests) {
       // 쉴 곳 목록이 없어도 길은 보여 준다
-      try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y]) => ({ n, p: [x, y] })); } catch (e) { rests = null; }
+      try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on]) => ({ n, p: [x, y], on })); } catch (e) { rests = null; }
     }
     spot.routes[to] = j.routes.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests || []); delete a.debug; return a; });
   }
