@@ -22,15 +22,15 @@
   <p id="note" aria-live="polite" hidden></p>
 
   <div class="seats" role="group" aria-label="앉는 자리">
-    <button type="button" id="seat-drive" aria-pressed="false"><b>운전석</b><span>졸음 선</span></button>
-    <button type="button" id="seat-side" aria-pressed="true"><b>옆자리</b><span>멀미 선</span></button>
+    <button type="button" id="seat-drive" aria-pressed="false"><b>운전석</b><span><i></i>졸음 선</span></button>
+    <button type="button" id="seat-side" aria-pressed="true"><b>옆자리</b><span><i></i>멀미 선</span></button>
   </div>
 
   <section class="road" aria-labelledby="say">
     <p id="say" aria-live="polite" aria-atomic="true">길을 불러오고 있어요.</p>
-    <div id="scene"></div>
     <label class="hide" for="pos">길 위의 위치</label>
-    <input id="pos" type="range" min="0" max="100" value="0" step="1">
+    <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
+    <div id="scene"></div>
     <div class="key">
       <span><i class="big"></i>휴게소</span><span><i class="small"></i>졸음쉼터</span>
       <button type="button" id="herebtn" class="off" disabled>여기서 쉬기</button>

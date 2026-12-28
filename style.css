@@ -1,10 +1,10 @@
 :root {
-  --bg: #e7eee1; --ink: #1d2b22; --soft: #4d5f53; --line: #b9c8b4; --hill: #4f8a5b; --far: #cbd9c4;
-  --road: #2b332e; --mark: #f2c230; --car: #d8452e; --pick: #1d2b22; --pickink: #ffffff; --warn: #a32c17;
+  --bg: #e7eee1; --ink: #1d2b22; --soft: #4d5f53; --line: #b9c8b4; --drive: #2f62a3; --side: #c93f28;
+  --road: #2b332e; --mark: #f2c230; --car: #f2c230; --glass: #ffffff; --edge: #1d2b22; --pick: #1d2b22; --pickink: #ffffff; --warn: #a32c17;
 }
 html[data-seat="drive"] {
-  --bg: #1b2430; --ink: #f1efe6; --soft: #b0b8c0; --line: #435060; --hill: #56677d; --far: #263242;
-  --road: #0e141b; --mark: #f2c230; --car: #f1efe6; --pick: #f2c230; --pickink: #1b2430; --warn: #ffb39f;
+  --bg: #1b2430; --ink: #f1efe6; --soft: #b0b8c0; --line: #435060; --drive: #5f9fe4; --side: #e8694c;
+  --road: #3b485a; --mark: #f2c230; --car: #f2c230; --glass: #f1efe6; --edge: #0b1016; --pick: #f2c230; --pickink: #1b2430; --warn: #ffb39f;
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); color: var(--ink); transition: background-color .3s; }
@@ -33,20 +33,26 @@ html[data-seat="drive"] input[type="time"] { color-scheme: dark; }
 .seats { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; border: 2px solid var(--ink); border-radius: 28px; overflow: hidden; }
 .seats button { min-height: 52px; background: transparent; border: 0; display: flex; gap: 8px; align-items: baseline; justify-content: center; padding: 12px 8px; }
 .seats button span { font-size: 14px; }
-.seats button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seats button i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--drive); }
+.seats #seat-side i { background: var(--side); }
+.seats button[aria-pressed="true"] { background: var(--drive); color: var(--bg); }
+#seat-side[aria-pressed="true"] { background: var(--side); color: #fff; }
+#seat-drive[aria-pressed="true"] i, #seat-side[aria-pressed="true"] i { background: currentColor; }
 .seats button:focus-visible { outline-offset: -5px; }
 
 .road { margin-top: 28px; }
 #say { font-size: 22px; line-height: 1.4; font-weight: 700; letter-spacing: -.01em; min-height: 62px; }
 #scene { margin: 8px -20px 0; -webkit-user-select: none; user-select: none; }
-#scene svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: ew-resize; }
-#scene text { fill: var(--ink); font-size: 13px; }
-#scene text.dim { fill: var(--soft); }
-#pos { width: 100%; height: 32px; margin: 4px 0 0; accent-color: var(--car); }
+#scene svg { display: block; touch-action: pan-y; cursor: ew-resize; }
+#scene text { fill: var(--soft); font-size: 13px; }
+#scene text.strong { fill: var(--ink); font-size: 14px; font-weight: 700; }
+#scene text.p { fill: #1d2b22; font-weight: 700; }
+#scene .ring { visibility: hidden; }
+#pos:focus-visible + #scene .ring { visibility: visible; }
 .key { display: flex; align-items: center; gap: 16px; min-height: 44px; font-size: 14px; color: var(--soft); }
 .key span { display: flex; align-items: center; gap: 6px; }
-.key i { border-radius: 50%; background: #fff; border: 2px solid var(--road); width: 14px; height: 14px; }
-.key i.small { width: 11px; height: 11px; background: var(--road); border-color: #fff; box-shadow: 0 0 0 1px var(--road); }
+.key i { border-radius: 50%; background: var(--soft); width: 9px; height: 9px; }
+.key i.small { background: transparent; border: 1.5px solid var(--soft); }
 #herebtn { margin-left: auto; min-height: 40px; padding: 4px 16px; border: 0; border-radius: 20px; background: var(--pick); color: var(--pickink); font-weight: 700; }
 #herebtn.off { visibility: hidden; }
 #here { min-height: 52px; }

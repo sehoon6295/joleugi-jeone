@@ -66,69 +66,79 @@
   const lines = () => ({ side: swayLine(route), drive: drowsyLine(route) });
   const hard = (l) => (seat === 'side' ? spans(l.side, bigCut, 6).filter((s) => s.n >= 3) : spans(l.drive, drowsyCut, 6).filter((s) => s.n >= 5));
 
-  // ---- 그림: 길이 곧 능선이다 ----
-  const W = 720, H = 250, BASE = 196, TOP = 132, L = 24, X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
-  const Y = (v) => BASE - v * TOP;
-  function path(line) {
-    let d = `M${X(0).toFixed(1)} ${Y(line[0]).toFixed(1)}`;
-    for (let i = 1; i < line.length; i++) {
-      const c = ((X(i - 1) + X(i)) / 2).toFixed(1);
-      d += `C${c} ${Y(line[i - 1]).toFixed(1)} ${c} ${Y(line[i]).toFixed(1)} ${X(i).toFixed(1)} ${Y(line[i]).toFixed(1)}`;
-    }
-    return d;
+  // ---- 그림: 아래는 곧은 도로, 위는 졸음 선과 멀미 선 ----
+  // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
+  const L = 30, TOP = 30, BASE = 176, ROAD = 226, STOP = 250, H = 290;
+  let W = 720, view = null;
+  const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
+  const Y = (v) => BASE - 3 - v * (BASE - TOP - 14);
+  // 두 선을 한 그래프에 놓으려고, 조심할 기준이 둘 다 가운데 높이에 오게 맞춘다.
+  const level = (v, cut) => (v < cut ? (v / cut) * 0.5 : 0.5 + ((v - cut) / (1 - cut)) * 0.5);
+  // 그림에서만 앞뒤 몇 분을 섞어 매끈하게 한다. 구간 계산에는 쓰지 않는다.
+  function soft(line, cut) {
+    return line.map((_, i) => {
+      let sum = 0, all = 0;
+      for (let k = Math.max(0, i - 6); k <= Math.min(line.length - 1, i + 6); k++) { const w = Math.exp(-((k - i) ** 2) / 10); sum += level(line[k], cut) * w; all += w; }
+      return sum / all;
+    });
   }
-  const close = (line, d) => `${d}L${W} ${Y(line[line.length - 1])}L${W} ${H}L0 ${H}L0 ${Y(line[0])}Z`;
+  const path = (line) => line.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   function drawScene() {
-    const l = lines(), me = l[seat], other = l[seat === 'side' ? 'drive' : 'side'], d = path(me), h = hard(l);
+    W = Math.max(280, $('scene').clientWidth);
+    const l = lines(), h = hard(l), other = seat === 'side' ? 'drive' : 'side';
+    view = { me: l[seat], drive: soft(l.drive, drowsyCut), side: soft(l.side, bigCut) };
     const peak = h.length ? h.reduce((x, y) => (y.n > x.n ? y : x)) : null;
-    let label = '';
-    if (peak) {
-      const x = X(peak.a), anchor = x > W - 110 ? 'end' : x < 110 ? 'start' : 'middle';
-      label = `<text x="${anchor === 'end' ? W - 14 : anchor === 'start' ? 14 : x}" y="28" text-anchor="${anchor}" style="font-size:25px;font-weight:700">${clock(peak.a)}부터</text>`;
-    }
-    const spots = route.rests.map(([m, name]) => (isShelter(name)
-      ? `<circle class="spot" cx="${X(m)}" cy="${Y(me[m])}" r="6.5" fill="var(--road)" stroke="#fff" stroke-width="3.5"/>`
-      : `<circle class="spot" cx="${X(m)}" cy="${Y(me[m])}" r="9.5" fill="#fff" stroke="var(--road)" stroke-width="3"/>`)).join('');
-    // 더 졸린 시간대를 땅에 표시한다
-    let band = '';
-    if (seat === 'drive') {
-      let rested = 0;
-      const day = me.map((_, i) => { const v = dayPart(depMin() + i + rested); if (stops.has(i)) rested += REST; return v; });
-      band = spans(day, 0.1, 1).map((s) => {
-        const x1 = X(s.a), x2 = X(s.b - 1), mid = Math.max(100, Math.min(W - 100, (x1 + x2) / 2));
-        const t = (depMin() + s.a) % 1440;
-        return `<line x1="${x1}" x2="${x2}" y1="214" y2="214" stroke="var(--mark)" stroke-width="5" stroke-linecap="round"/><text x="${mid}" y="242" text-anchor="middle" style="font-size:22px">${t >= 1260 || t < 120 ? '밤이라' : t < 360 ? '새벽이라' : t < 600 ? '이른 아침이라' : '오후라'} 더 졸린 때</text>`;
-      }).join('');
-    }
-    const dots = band + spots + route.rests.filter(([m]) => stops.has(m)).map(([m]) => `<g transform="translate(${X(m)} ${Y(me[m])})"><line y2="-34" stroke="var(--ink)" stroke-width="3"/><rect x="-13" y="-58" width="26" height="26" rx="4" fill="var(--mark)"/><text y="-38" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#1d2b22">P</text></g>`).join('');
-    $('scene').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}">
-      <path d="${close(other, path(other))}" fill="var(--far)"/>
-      <path d="${close(me, d)}" fill="var(--hill)"/>
-      <path d="${d}" fill="none" stroke="var(--road)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-dasharray="9 9"/>
-      ${dots}${label}
-      <g id="car"><path d="M-17 -6h34v-8l-7 -2l-5 -9h-15l-5 9l-2 1z" fill="var(--car)" stroke="var(--road)" stroke-width="2" stroke-linejoin="round"/><circle cx="-9" cy="-5" r="5" fill="var(--road)"/><circle cx="9" cy="-5" r="5" fill="var(--road)"/></g>
+    const bands = h.map((s) => `<rect x="${X(s.a).toFixed(1)}" y="${TOP}" width="${Math.max(6, X(Math.min(s.b, route.min - 1)) - X(s.a)).toFixed(1)}" height="${BASE - TOP}" rx="6" fill="var(--${seat})" opacity=".13"/>`).join('');
+    const label = peak ? `<text x="${X(peak.a) > W - 170 ? W - L : X(peak.a).toFixed(1)}" y="20" text-anchor="${X(peak.a) > W - 170 ? 'end' : 'start'}" class="strong">${clock(peak.a)}부터 조심</text>` : '';
+    const line = (k, w) => `<path d="${path(view[k])}" fill="none" stroke="var(--${k})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const spots = route.rests.map(([m, name]) => { const x = X(m).toFixed(1); return stops.has(m)
+      ? `<circle cx="${x}" cy="${STOP}" r="10" fill="var(--mark)"/><text x="${x}" y="${STOP + 4.5}" text-anchor="middle" class="p">P</text>`
+      : isShelter(name) ? `<circle cx="${x}" cy="${STOP}" r="3.5" fill="var(--bg)" stroke="var(--soft)" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${STOP}" r="4.5" fill="var(--soft)"/>`; });
+    // 고른 쉴 곳을 맨 위에 그린다
+    const order = route.rests.map((r, i) => [stops.has(r[0]), spots[i]]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('');
+    $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}">
+      ${bands}${label}
+      <line x1="${L}" x2="${W - L}" y1="${BASE}" y2="${BASE}" stroke="var(--line)"/>
+      <path d="${path(view[seat])}L${X(route.min - 1).toFixed(1)} ${BASE}L${L} ${BASE}Z" fill="var(--${seat})" opacity=".14"/>
+      ${line(other, 2)}${line(seat, 3.5)}
+      <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${innerWidth > W + 40 ? 9 : 0}" fill="var(--road)"/>
+      <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--mark)" stroke-width="2" stroke-dasharray="12 10"/>
+      ${order}
+      <text x="20" y="${H - 8}">${clock(0)} 출발</text><text x="${W - 20}" y="${H - 8}" text-anchor="end">${clock(route.min)} 도착</text>
+      <line id="now" y2="${ROAD - 30}" stroke="var(--ink)" stroke-width="1" opacity=".45"/>
+      <circle id="dot-${other}" fill="var(--${other})" stroke="var(--bg)" stroke-width="2"/>
+      <circle id="dot-${seat}" r="7" fill="var(--${seat})" stroke="var(--bg)" stroke-width="2"/>
+      <g id="car"><circle class="ring" cy="-14" r="30" fill="none" stroke="var(--mark)" stroke-width="3"/><path d="M-14 -15L-9 -25Q-8 -27 -5.5 -27H5Q7.5 -27 9 -25L15 -15Z" fill="var(--glass)" stroke="var(--edge)" stroke-width="2" stroke-linejoin="round"/><path d="M0 -26V-15" stroke="var(--edge)" stroke-width="2"/><rect x="-22" y="-16" width="44" height="13" rx="5.5" fill="var(--car)" stroke="var(--edge)" stroke-width="2"/><g fill="var(--edge)" stroke="var(--glass)" stroke-width="2"><circle cx="-12" cy="-3" r="5"/><circle cx="12" cy="-3" r="5"/></g></g>
     </svg>`;
-    moveCar(me);
+    moveCar();
   }
-  function moveCar(me = lines()[seat]) {
-    const m = Math.min(+$('pos').value, route.min - 1), a = Math.max(0, m - 1), b = Math.min(route.min - 1, m + 1);
-    const deg = Math.max(-38, Math.min(38, (Math.atan2(Y(me[b]) - Y(me[a]), X(b) - X(a)) * 180) / Math.PI));
-    const car = $('car');
-    if (car) car.setAttribute('transform', `translate(${X(m)} ${Y(me[m]) - 5}) rotate(${deg.toFixed(1)})`);
+  // 지금 보는 위치에 자동차와 두 선의 점을 옮긴다
+  function moveCar() {
+    const m = Math.min(+$('pos').value, route.min - 1), x = X(m).toFixed(1), other = seat === 'side' ? 'drive' : 'side';
+    const y1 = Y(view[seat][m]), y2 = Y(view[other][m]);
+    $('car').setAttribute('transform', `translate(${x} ${ROAD})`);
+    const now = $('now'); now.setAttribute('x1', x); now.setAttribute('x2', x); now.setAttribute('y1', Math.min(y1, y2).toFixed(1));
+    for (const [k, y] of [[seat, y1], [other, y2]]) { $(`dot-${k}`).setAttribute('cx', x); $(`dot-${k}`).setAttribute('cy', y.toFixed(1)); }
+    // 두 점이 겹치면 뒤의 점을 키워 둘 다 보이게 한다
+    $(`dot-${other}`).setAttribute('r', Math.abs(y1 - y2) < 11 ? 11 : 6);
     $('pos').setAttribute('aria-valuetext', `${clock(m)}, 출발 ${dur(m)} 뒤`);
     const rest = restAt(m), btn = $('herebtn');
     btn.classList.toggle('off', !rest);
     btn.disabled = !rest;
     if (rest) { btn.dataset.at = rest[0]; btn.textContent = stops.has(rest[0]) ? '안 쉬기' : '여기서 쉬기'; }
-    const v = me[m], where = rest ? rest[1] : roadAt(m), at = `${clock(m)}${where ? `, ${where}` : ''}. `;
+    const v = view.me[m], where = rest ? rest[1] : roadAt(m), at = `${clock(m)}${where ? `, ${where}` : ''}. `;
     const next = hard(lines()).find((s) => s.a > m);
     let t;
     if (seat === 'side') t = v >= bigCut ? '많이 흔들려요. 휴대폰을 내려놓고 멀리 앞을 보세요.' : v > 0 ? '조금 흔들려요.' : next ? `앞으로 ${dur(next.a - m)}은 편한 길이에요.` : '도착할 때까지 편한 길이에요.';
     else t = v >= drowsyCut ? '졸리기 쉬워요. 옆에서 말을 걸어 주세요.' : next ? `${dur(next.a - m)} 뒤부터 졸리기 쉬워요.` : '남은 길은 졸음이 덜 쌓여요.';
-    $('here').textContent = at + t;
+    if (seat === 'drive') {
+      let c = depMin() + m;
+      stops.forEach((s) => { if (s < m) c += REST; });
+      c %= 1440;
+      if (dayPart(c) >= 0.1) t += ` ${c >= 1260 || c < 120 ? '밤이라' : c < 360 ? '새벽이라' : c < 600 ? '이른 아침이라' : '오후 이맘때는'} 더 졸린 때예요.`;
+    }
+    $('here').textContent = at + t + (m ? '' : ' 자동차를 끌면 가는 길을 미리 볼 수 있어요.');
   }
-
   // ---- 말 ----
   function sentence(h) {
     const some = seat === 'side' ? swayLine(route).filter((v) => v > 0).length : 0;
@@ -340,7 +350,7 @@
     let downX = 0;
     const drag = (e) => {
       const press = e.type === 'pointerdown';
-      if (press) downX = e.clientX;
+      if (press) { downX = e.clientX; $('scene').setPointerCapture(e.pointerId); }
       else if (!(e.buttons & 1) || Math.abs(e.clientX - downX) < 5) return;
       const box = $('scene').getBoundingClientRect(), x = ((e.clientX - box.left) / box.width) * W;
       let m = Math.round(((x - L) / (W - 2 * L)) * (route.min - 1));
@@ -354,6 +364,7 @@
     $('scene').addEventListener('pointerdown', drag);
     $('scene').addEventListener('pointermove', drag);
     pickRoute(0);
+    new ResizeObserver(() => { if (route && Math.abs($('scene').clientWidth - W) > 1) drawScene(); }).observe($('scene'));
   }
   start();
 })();
