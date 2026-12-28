@@ -602,7 +602,7 @@ export async function createStage(box, canvas, tags) {
   three.shadowMap.enabled = true; three.shadowMap.type = T.PCFSoftShadowMap;
   three.autoClear = false;
   let relief = null;
-  try { const r = await fetch('data/relief.json'); if (r.ok) relief = new Relief(await r.json()); } catch (e) { /* 높이 자료가 없으면 지도 없이 달리는 장면만 보여 준다 */ }
+  try { const r = await fetch(new URL('data/relief.json', import.meta.url)); if (r.ok) relief = new Relief(await r.json()); } catch (e) { /* 높이 자료가 없으면 지도 없이 달리는 장면만 보여 준다 */ }
   const ride = rideScene(relief), map = relief ? mapScene(relief) : null, end = spotScene();
   // 하늘은 장면 뒤에 직접 칠한다
   const air = document.createElement('canvas'); air.width = 2; air.height = 256;

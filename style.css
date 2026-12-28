@@ -20,6 +20,9 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 h1 { font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.03em; }
 h2 { font-size: 22px; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
 h3 { font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -.01em; }
+.home { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
+.home a { text-decoration: none; }
+.home + h1 { text-wrap: balance; }
 header p { margin-top: 4px; color: var(--soft); }
 section { margin-top: 44px; }
 button, select, input { font: inherit; color: inherit; }
@@ -113,6 +116,14 @@ button { cursor: pointer; }
 #more { min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
 #pill { margin-top: 8px; font-size: 14px; color: var(--soft); }
 
+.list { list-style: none; margin: 10px 0 0; padding: 0; }
+.list li + li { border-top: 1px solid var(--line); }
+.list a { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 9px 0; text-decoration: none; line-height: 1.45; }
+.list b { display: block; font-weight: 600; }
+.list small { color: var(--soft); font-size: 13px; }
+.list .care { flex: none; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+#picks > p { margin-top: 4px; color: var(--soft); font-size: 15px; }
+#picks > .src { margin-top: 10px; font-size: 13px; }
 #ai p { margin-top: 4px; }
 a { color: inherit; text-underline-offset: 3px; }
 #ai .src { margin-top: 8px; font-size: 13px; color: var(--soft); }

@@ -11,6 +11,16 @@
     "travel-attractions-best-general": "관광 명소",
     "travel-unesco-best-general": "세계유산"
   },
+  "site": "",
+  "pages": {
+    "travel-mountains-best-general": "autumn-mountains",
+    "travel-mountains-best-general-2": "snow-mountains",
+    "travel-beaches-best-general": "beaches",
+    "travel-islands-best-general": "islands",
+    "travel-parks-best-general-2": "campgrounds",
+    "travel-attractions-best-general": "attractions",
+    "travel-unesco-best-general": "world-heritage"
+  },
   "places": {
     "naejangsan": { "name": "내장산", "at": [126.917, 35.492], "q": "내장산국립공원 탐방안내소", "e": ["내장산"] },
     "seoraksan": { "name": "설악산", "at": [128.4886, 38.1736], "q": "설악산 소공원", "e": ["설악산", "설악산-국립공원", "속초-설악산-권금성"] },

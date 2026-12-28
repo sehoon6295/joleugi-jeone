@@ -80,7 +80,9 @@ try {
       $ids = @($conf.places.PSObject.Properties | Where-Object { @($_.Value.e | Where-Object { $slugs -ccontains $_ }).Count } | ForEach-Object { $_.Name })
       [void]$sets.Add($ids)
     }
-    $together[$slug] = @{ title = [string]$res.question.text; total = $answers.Count; sets = $sets }
+    $counts = [ordered]@{}
+    foreach ($ids in $sets) { foreach ($id in $ids) { $counts[$id] = 1 + [int]$counts[$id] } }
+    $together[$slug] = @{ title = [string]$res.question.text; total = $answers.Count; sets = $sets; counts = $counts }
     $texts = @($answers | ForEach-Object { [string]$_.response_text })
     $words.total += $texts.Count
     $words.drowsy += @($texts | Where-Object { $_ -match $conf.drowsy }).Count
@@ -105,7 +107,9 @@ try {
       $some = @($ids | Where-Object { $places.Contains($_) })
       if ($some.Count -ge 2) { [void]$keep.Add($some) }
     }
-    if ($keep.Count) { $questions[$slug] = [ordered]@{ title = $together[$slug].title; total = $together[$slug].total; together = $keep } }
+    $n = [ordered]@{}
+    foreach ($id in @($together[$slug].counts.Keys)) { if ($places.Contains($id)) { $n[$id] = $together[$slug].counts[$id] } }
+    if ($n.Count) { $questions[$slug] = [ordered]@{ title = $together[$slug].title; total = $together[$slug].total; counts = $n; together = $keep } }
   }
 
   $known = @($conf.places.PSObject.Properties | ForEach-Object { $_.Value.e }) + @($conf.skip.PSObject.Properties | ForEach-Object { $_.Value })

@@ -1,23 +1,10 @@
 // 화면. 길 자료(data/routes.json)는 tools/build.html 이 만든다.
 (() => {
+  const ROOT = new URL('.', document.currentScript.src).href; // 질문 페이지(q/)에서도 같은 자료를 읽는다
   const $ = (id) => document.getElementById(id);
-  const REST = 15; // 한 번 쉬는 시간(분)
-  // 수면 시간. 사고 운전자 6,845명 연구(Tefft 2018)에서 사고 책임이 있을 오즈비는 7~9시간에 견주어
-  // 6시간 1.3, 5시간 1.9, 4시간 2.9, 4시간 미만 15.1이었다. 10시간 이상은 1.3이지만 뚜렷한 차이가 아니어서 1로 둔다.
-  const ODDS = (h) => (h < 4 ? 15.1 : h < 5 ? 2.9 : h < 6 ? 1.9 : h < 7 ? 1.3 : 1);
-  // 같은 연구에서 3시간 넘게 이어 달린 운전자도 2.9였다. 그래서 모자란 잠을 "이미 달린 시간(분)"으로 바꾼다.
-  // 6시간 44분, 5시간 109분, 4시간 180분. 바꾸는 방법은 이 앱이 정한 것이다.
-  const debt = (h) => (180 * Math.log(ODDS(h))) / Math.log(2.9);
-  // 적게 자면 달리는 동안 졸음도 더 빨리 쌓인다. 2시간 운전에서는 막판에 차이가 났고(Zeller 2020),
-  // 50분 운전에서는 뚜렷하지 않았다(Cellini 2023). 그래서 작게 잡는다: 6시간 1.07배, 5시간 1.18배, 4시간 이하 1.3배. 이 값은 앱이 정했다.
-  const speed = (h) => 1 + 0.3 * Math.min(1, debt(h) / 180);
+  const { debt, REST, sway: swayLine, long, total, drowsyCut, bigCut } = Engine;
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
-  // 깨어 있은 시간(분). 16시간쯤(15.84)을 넘으면 넘은 만큼 거의 곧게 집중이 끊긴다(Van Dongen 2003).
-  // 졸음 사고 조사(Stutts 1999)에서 15~20시간 깨어 있은 사람은 9.4로 4~6시간 잔 사람(10.4)과 비슷했고, 20시간 이상은 56.6이었다.
-  // 그래서 20시간에 4시간 잔 것과 같은 180분이 되게 한다. 이 조사는 밤 시간대를 따로 빼지 않았고 앱은 밤을 따로 더하므로 낮춰 잡았다.
-  const LONG_UP = 960, TOO_LONG = 1200;
-  const worn = (up) => (Math.max(0, up - LONG_UP) * 180) / (TOO_LONG - LONG_UP);
-  const SWAY_MIN = 7, SWAY_BIG = 10, SWAY_TOP = 26, DROWSY = 0.75;
+  const { LONG_UP, TOO_LONG } = Engine;
 
   let data, said = null, route, sleep = 7, wake = null, alt = 0, showAll = false;
   const stops = new Set();
@@ -43,52 +30,13 @@
   // 받침에 맞는 조사
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 
-  // 0~1 높이
-  function swayLine(r) {
-    return r.sway.map((_, i) => {
-      const s = r.sway.slice(Math.max(0, i - 1), i + 2), m = s.reduce((x, y) => x + y, 0) / s.length;
-      return m < SWAY_MIN ? 0 : Math.min(1, m / SWAY_TOP);
-    });
-  }
-  // 하루 중 더 졸린 때. 새벽 2시·아침 6시·오후 4시 무렵에 졸음 사고가 몰린다는 연구(Horne & Reyner 1995)를 따랐고,
-  // 높이는 임시값이다. 쉬어도 없어지지 않으므로 달린 시간과 따로 더한다.
-  const DAY = [[0, 0.24], [2, 0.36], [6, 0.36], [8, 0.06], [9, 0], [13, 0], [15, 0.15], [16, 0.15], [18, 0], [22, 0], [24, 0.24]];
-  function dayPart(min) {
-    const h = (((min % 1440) + 1440) % 1440) / 60, k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k];
-    return x + ((y - x) * (h - a)) / (b - a);
-  }
-  function drowsyLine(r, at = stops) {
-    let last = 0, rested = 0;
-    const dep = depMin(), up = upAt(), short = (debt(sleep) / 150) * drowsyCut; // 모자란 잠은 쉬어도 없어지지 않는다
-    return r.mono.map((_, i) => {
-      const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
-      const day = dayPart(dep + i + rested);
-      if (at.has(i)) { last = i; rested += REST; }
-      const since = (i - last) * speed(sleep), long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 쉬어서는 풀리지 않는다
-      const dull = ((m / 100) * Math.min(1.25, since / 120)) / 1.25;
-      // 굽은 길이라도 쉬지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
-      const tired = Math.min(drowsyCut * 1.2, (since / 150) * drowsyCut);
-      return Math.min(1, short + long + day + Math.max(dull, tired));
-    });
-  }
-  const drowsyCut = DROWSY / 1.25, bigCut = SWAY_BIG / SWAY_TOP;
-  // 기준을 넘는 구간. 사이가 gap분 이내면 하나로 본다.
-  function spans(line, cut, gap) {
-    const out = [];
-    line.forEach((v, i) => {
-      if (v < cut) return;
-      const l = out[out.length - 1];
-      if (l && i - l[1] <= gap) l[1] = i; else out.push([i, i]);
-    });
-    return out.map(([a, b]) => ({ a, b: b + 1, n: line.slice(a, b + 1).filter((v) => v >= cut).length }));
-  }
+  const dayPart = Engine.dayPart;
+  const drowsyLine = (r, at = stops) => Engine.drowsy(r, { dep: depMin(), up: upAt(), sleep, at });
   const isShelter = (name) => /쉼터$/.test(name);
   const restAt = (m) => route.rests.filter((r) => Math.abs(r[0] - m) <= 1).sort((a, b) => Math.abs(a[0] - m) - Math.abs(b[0] - m))[0];
   const roadAt = (m) => { let n = ''; for (const [t, name] of route.roads) { if (t > m) break; n = name; } return n; };
   const lines = () => ({ side: swayLine(route), drive: drowsyLine(route) });
-  const long = (line, cut, n) => spans(line, cut, 6).filter((s) => s.n >= n);
   const hard = (l) => ({ side: long(l.side, bigCut, 3), drive: long(l.drive, drowsyCut, 5) });
-  const total = (h) => h.reduce((x, s) => x + s.n, 0);
 
   // ---- 그림: 아래는 곧은 도로, 위는 졸음 선과 멀미 선 ----
   // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
@@ -367,8 +315,7 @@
     }
     return Object.values(out).filter((m) => m.n >= 2 && said.places[m.id]).sort((a, b) => b.n - a.n);
   }
-  const NONE = new Set();
-  const strain = (r) => ({ drive: total(long(drowsyLine(r, NONE), drowsyCut, 5)), side: total(long(swayLine(r), bigCut, 3)) });
+  const strain = (r) => Engine.strain(r, { dep: depMin(), up: upAt(), sleep });
   // 조심할 시간이 모두 합쳐 절반 이하로 줄고, 졸음과 멀미 어느 쪽도 5분 넘게 늘지 않는 곳. 함께 나온 횟수가 같으면 가는 시간이 비슷한 곳을 먼저 권한다.
   function easier(id) {
     if (noGo()) return null;
@@ -439,7 +386,7 @@
   async function getJson(url, ms, text) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
-      const r = await fetch(url, { signal: c.signal });
+      const r = await fetch(new URL(url, ROOT), { signal: c.signal });
       if (!r.ok) throw fail(r.status === 429 ? '길찾기 서버가 붐벼요. 잠시 뒤 다시 해 주세요.' : text);
       return await r.json();
     } catch (e) { throw e.say ? e : fail(c.signal.aborted ? '답이 너무 늦어요. 잠시 뒤 다시 해 주세요.' : text); } finally { clearTimeout(t); }
@@ -517,6 +464,15 @@
     $('pos').max = route.min - 1; cur = 0; halt();
     render();
   }
+  // 질문 페이지에 적힌 곳이나 주소에 붙은 곳(?to=)을 연다. 못 찾으면 그대로 둔다.
+  function open(to, from) {
+    const start = [from, $('from').value, ...Object.keys(data.origins)].find((f) => f && data.routes[`${f}-${to}`]);
+    if (!start || (said && !said.places[to])) return false;
+    $('from').value = lastFrom = start;
+    fillTo();
+    $('to').value = to;
+    return true;
+  }
   function fillTo() {
     const from = $('from').value, keep = $('to').value, ids = Object.keys(data.places).filter((p) => (from === 'here'
       ? data.places[p].jeju === here.jeju && Engine.dist(here.at, data.places[p].at) > 3000
@@ -536,7 +492,7 @@
     const now = new Date();
     $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     try {
-      const r = await fetch('data/routes.json');
+      const r = await fetch(ROOT + 'data/routes.json');
       if (!r.ok) throw new Error(r.status);
       data = await r.json();
     } catch (e) {
@@ -548,7 +504,19 @@
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();
-    if ($('to').querySelector('[value="jirisan"]')) $('to').value = 'jirisan';
+    const ask = new URLSearchParams(location.search);
+    open(ask.get('to'), ask.get('from')) || open(document.documentElement.dataset.to) || open('jirisan');
+    document.querySelectorAll('#picks a[data-to]').forEach((a) => {
+      a.onclick = (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        cameFrom = null;
+        if (!open(a.dataset.to, a.dataset.from)) return;
+        choose(false);
+        $('trip').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        $('to').focus({ preventScroll: true });
+      };
+    });
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };

@@ -1,5 +1,6 @@
 # Local static server for this folder's parent (the app). Listens on localhost only.
-# -AllowSave lets tools/build.html write routes, rests, relief, lines-* and spot-* .json files in data\ (no other files).
+# -AllowSave lets tools/build.html write routes, rests, relief, lines-* and spot-* .json files in data\,
+# and the generated pages: index.html, q\*.html and sitemap.xml (no other files).
 param([int]$Port = 5179, [switch]$AllowSave)
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.svg' = 'image/svg+xml'; '.png' = 'image/png' }
@@ -14,10 +15,14 @@ while ($listener.IsListening) {
     $rel = [Uri]::UnescapeDataString($req.Url.AbsolutePath).TrimStart('/')
     if ($req.HttpMethod -eq 'POST') {
       # The custom header forces a CORS preflight, so other sites cannot post here.
-      if ($AllowSave -and $rel -cmatch '^__save/(routes|rests|relief|lines-[a-z]+|spot-[a-z]+)\.json$' -and $req.Headers['X-Local-Save'] -eq '1') {
-        $dir = Join-Path $root 'data'
+      $to = $null
+      if ($rel -cmatch '^__save/(?:routes|rests|relief|lines-[a-z]+|spot-[a-z]+)\.json\z') { $to = 'data\' + $rel.Substring(7) }
+      elseif ($rel -cmatch '^__save/(?:index\.html|q/[a-z-]+\.html|sitemap\.xml)\z') { $to = $rel.Substring(7).Replace('/', '\') }
+      if ($AllowSave -and $to -and $req.Headers['X-Local-Save'] -eq '1') {
+        $path = Join-Path $root $to
+        $dir = Split-Path $path -Parent
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-        $out = [IO.File]::Create((Join-Path $dir ([IO.Path]::GetFileName($rel))))
+        $out = [IO.File]::Create($path)
         try { $req.InputStream.CopyTo($out) } finally { $out.Close() }
         $ctx.Response.StatusCode = 204
       } else { $ctx.Response.StatusCode = 403 }
