@@ -128,8 +128,8 @@ button { cursor: pointer; }
 .list b { display: block; font-weight: 600; }
 .list small { color: var(--soft); font-size: 13px; }
 .list .care { flex: none; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
-#picks > p { margin-top: 4px; color: var(--soft); font-size: 15px; }
-#picks > .src { margin-top: 10px; font-size: 13px; }
+#picks > p, #asks > p { margin-top: 4px; color: var(--soft); font-size: 15px; }
+#picks > .src, #asks > .src { margin-top: 10px; font-size: 13px; }
 #ai p { margin-top: 4px; }
 a { color: inherit; text-underline-offset: 3px; }
 #ai .src { margin-top: 8px; font-size: 13px; color: var(--soft); }
