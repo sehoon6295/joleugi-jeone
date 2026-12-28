@@ -6,3 +6,6 @@
 .claude/
 Thumbs.db
 desktop.ini
+
+# GenRank 응답 원문
+.cache/

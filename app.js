@@ -5,24 +5,7 @@
   const SLEEP = [1, 1.3, 1.7]; // 잠이 모자랄수록 졸음이 빨리 쌓인다고 본 임시값
   const SWAY_MIN = 7, SWAY_BIG = 10, SWAY_TOP = 26, DROWSY = 0.75;
 
-  // GenRank 2026-12-27 주: [질문 주소, 질문, 이름이 나온 답, 전체 답]
-  const Q = {
-    fall: ['travel-mountains-best-general', '단풍 구경하기 좋은 산 추천해 줘'],
-    snow: ['travel-mountains-best-general-2', '겨울 눈꽃 산행하기 좋은 산 어디야?'],
-    beach: ['travel-beaches-best-general', '국내 해수욕장 추천해 줘'],
-    camp: ['travel-parks-best-general-2', '국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?'],
-    sight: ['travel-attractions-best-general', '국내 관광 명소 추천해 줘'],
-    isle: ['travel-islands-best-general', '국내 섬 여행지 추천해 줘'],
-    unesco: ['travel-unesco-best-general', '국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘'],
-    nature: ['travel-unesco-best-general-2', '유네스코 자연유산 중에 가볼 만한 곳 어디야?'],
-  };
-  const SAID = {
-    naejangsan: ['fall', 6], seoraksan: ['fall', 6], juwangsan: ['fall', 4], jirisan: ['camp', 4], taebaeksan: ['snow', 6], deogyusan: ['snow', 6],
-    gyeongpo: ['beach', 5], sokcho: ['beach', 3], haeundae: ['beach', 5], taean: ['camp', 2], byeonsan: ['camp', 5], gyeongju: ['sight', 5], jeonju: ['sight', 5],
-    tongyeong: ['isle', 5], jaeundo: ['isle', 1], seongsan: ['nature', 5], hallasan: ['unesco', 4], seogwipo: ['isle', 2], hyeopjae: ['beach', 5],
-  };
-
-  let data, route, seat = 'side', sleep = 0, alt = 0, showAll = false;
+  let data, said = null, route, seat = 'side', sleep = 0, alt = 0, showAll = false;
   const stops = new Set();
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
@@ -216,10 +199,19 @@
     const time = diff === 0 ? '걸리는 시간이 같고' : `${dur(Math.abs(diff))} ${diff > 0 ? '더 걸리고' : '덜 걸리고'}`;
     $('altbtn').textContent = alt === 0 ? `${time} 크게 흔들리는 시간이 ${dur(a)}에서 ${b ? `${dur(b)}으로 줄어드는` : '없어지는'} 길 보기` : `빠른 길로 돌아가기 (${time} 크게 흔들리는 시간 ${b ? dur(b) : '없음'})`;
   }
+  // 이번 주 AI 답을 센 값(data/genrank.json, tools/genrank.ps1이 만든다)
   function drawAI() {
-    const id = $('to').value, [k, n] = SAID[id], [slug, title] = Q[k], name = data.places[id].name;
-    $('aimsg').textContent = `“${title}”에 AI가 한 답 6편 중 ${n}편에 ${josa(name, '이', '가')} 나옵니다. 여행지를 묻는 답 115편을 읽어 보니, 가는 길의 졸음을 말한 답은 0편, 멀미를 말한 답은 배 이야기 1편뿐이었어요.`;
-    $('ailink').href = `https://www.genrank.com/ko-kr/q/${slug}`;
+    const id = $('to').value, s = said && said.places[id];
+    $('aisrc').hidden = !s;
+    if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.'; return; }
+    const name = data.places[id].name, w = said.words, road = w.sick - w.ship;
+    const drowsy = w.drowsy ? `졸음을 말한 답은 ${w.drowsy}편` : '졸음을 말한 답은 없고';
+    const sick = !w.sick ? '멀미를 말한 답도 없었어요.' : road ? `멀미를 말한 답은 ${w.sick}편이었어요.` : `멀미를 말한 답은 배 이야기 ${w.ship}편뿐이었어요.`;
+    $('aih').textContent = w.drowsy || road ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
+    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n ? `${s.n}편에 ${josa(name, '이', '가')} 나옵니다.` : `${josa(name, '을', '를')} 말한 답은 없습니다.`} 여행지를 묻는 답 ${w.total}편에서 가는 길의 ${drowsy}${w.drowsy ? ', ' : ' '}${sick}`;
+    $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
+    const [y, m, d] = said.week.split('-').map(Number);
+    $('aiweek').textContent = `${y}년 ${m}월 ${d}일 주 측정`;
   }
   const current = () => ($('from').value === 'here' ? here.routes[$('to').value] : data.routes[`${$('from').value}-${$('to').value}`]) || [];
 
@@ -323,6 +315,7 @@
       $('say').textContent = '길 자료를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.';
       return;
     }
+    try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();

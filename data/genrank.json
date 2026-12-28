@@ -1,0 +1,126 @@
+{
+    "week":  "2026-12-27",
+    "by":  "hand",
+    "words":  {
+                  "total":  115,
+                  "drowsy":  0,
+                  "sick":  1,
+                  "ship":  1
+              },
+    "places":  {
+                   "naejangsan":  {
+                                      "slug":  "travel-mountains-best-general",
+                                      "title":  "단풍 구경하기 좋은 산 추천해 줘",
+                                      "n":  6,
+                                      "total":  6
+                                  },
+                   "seoraksan":  {
+                                     "slug":  "travel-mountains-best-general",
+                                     "title":  "단풍 구경하기 좋은 산 추천해 줘",
+                                     "n":  6,
+                                     "total":  6
+                                 },
+                   "juwangsan":  {
+                                     "slug":  "travel-mountains-best-general",
+                                     "title":  "단풍 구경하기 좋은 산 추천해 줘",
+                                     "n":  4,
+                                     "total":  6
+                                 },
+                   "jirisan":  {
+                                   "slug":  "travel-parks-best-general-2",
+                                   "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
+                                   "n":  4,
+                                   "total":  6
+                               },
+                   "taebaeksan":  {
+                                      "slug":  "travel-mountains-best-general-2",
+                                      "title":  "겨울 눈꽃 산행하기 좋은 산 어디야?",
+                                      "n":  6,
+                                      "total":  6
+                                  },
+                   "deogyusan":  {
+                                     "slug":  "travel-mountains-best-general-2",
+                                     "title":  "겨울 눈꽃 산행하기 좋은 산 어디야?",
+                                     "n":  6,
+                                     "total":  6
+                                 },
+                   "gyeongpo":  {
+                                    "slug":  "travel-beaches-best-general",
+                                    "title":  "국내 해수욕장 추천해 줘",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "sokcho":  {
+                                  "slug":  "travel-beaches-best-general",
+                                  "title":  "국내 해수욕장 추천해 줘",
+                                  "n":  3,
+                                  "total":  6
+                              },
+                   "haeundae":  {
+                                    "slug":  "travel-beaches-best-general",
+                                    "title":  "국내 해수욕장 추천해 줘",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "taean":  {
+                                 "slug":  "travel-parks-best-general-2",
+                                 "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
+                                 "n":  2,
+                                 "total":  6
+                             },
+                   "byeonsan":  {
+                                    "slug":  "travel-parks-best-general-2",
+                                    "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "gyeongju":  {
+                                    "slug":  "travel-attractions-best-general",
+                                    "title":  "국내 관광 명소 추천해 줘",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "jeonju":  {
+                                  "slug":  "travel-attractions-best-general",
+                                  "title":  "국내 관광 명소 추천해 줘",
+                                  "n":  5,
+                                  "total":  6
+                              },
+                   "tongyeong":  {
+                                     "slug":  "travel-islands-best-general",
+                                     "title":  "국내 섬 여행지 추천해 줘",
+                                     "n":  5,
+                                     "total":  6
+                                 },
+                   "jaeundo":  {
+                                   "slug":  "travel-islands-best-general",
+                                   "title":  "국내 섬 여행지 추천해 줘",
+                                   "n":  1,
+                                   "total":  6
+                               },
+                   "seongsan":  {
+                                    "slug":  "travel-unesco-best-general-2",
+                                    "title":  "유네스코 자연유산 중에 가볼 만한 곳 어디야?",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "hallasan":  {
+                                    "slug":  "travel-unesco-best-general",
+                                    "title":  "국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘",
+                                    "n":  4,
+                                    "total":  6
+                                },
+                   "seogwipo":  {
+                                    "slug":  "travel-islands-best-general",
+                                    "title":  "국내 섬 여행지 추천해 줘",
+                                    "n":  2,
+                                    "total":  6
+                                },
+                   "hyeopjae":  {
+                                    "slug":  "travel-beaches-best-general",
+                                    "title":  "국내 해수욕장 추천해 줘",
+                                    "n":  5,
+                                    "total":  6
+                                }
+               }
+}

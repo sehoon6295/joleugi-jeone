@@ -20,7 +20,7 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙에 내려고 만드는 �
 
 - 두 선의 높이 기준은 임시로 정한 값이며, 실제 경험과 맞는지 아직 확인하지 않았습니다.
 - 교통 정체, 급정거, 오르막은 들어 있지 않습니다.
-- GenRank API는 아직 연결하지 않았습니다. 화면의 답 수는 2026-12-27 주 답을 세어 직접 넣은 값입니다.
+- GenRank API를 받아 오는 코드는 있지만 아직 실제 키로 돌리지 않았습니다. `data/genrank.json`의 `by`가 `hand`이면 2026-12-27 주 답을 사람이 읽고 센 값이고, `api`이면 스크립트가 받아 센 값입니다.
 - 길찾기에 쓰는 OSRM 공개 서버는 시험용이라 멈출 수 있습니다. 주요 출발지의 길은 `data/routes.json`에 미리 계산해 두었습니다.
 
 ## 실행
@@ -32,6 +32,19 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1
 ```
 
 그다음 http://localhost:5179 를 엽니다. 길 자료를 다시 만들 때는 `-AllowSave`를 붙여 실행하고 `/tools/build.html`에서 콘솔로 `build()`를 부릅니다.
+
+## AI 답 받아 오기
+
+환경 변수 `GENRANK_API_KEY`에 키를 저장한 뒤 실행합니다. 키는 화면이나 파일에 남지 않습니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
+```
+
+- `GET /runs`: 측정이 끝난 가장 최근 주를 찾습니다.
+- `GET /questions/{slug}/results?week=`: 여행 질문 8개의 답 원문에서 여행지, 졸음, 멀미를 말한 답을 셉니다.
+
+센 값만 `data/genrank.json`에 넣고, 답 원문은 올리지 않는 `.cache/`에 둡니다. 받지 못하면 이전 주 자료를 그대로 씁니다.
 
 ## 파일
 
