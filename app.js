@@ -5,7 +5,7 @@
   const SLEEP = [1, 1.3, 1.7]; // 잠이 모자랄수록 졸음이 빨리 쌓인다고 본 임시값
   const SWAY_MIN = 7, SWAY_BIG = 10, SWAY_TOP = 26, DROWSY = 0.75;
 
-  let data, said = null, route, seat = 'side', sleep = 0, alt = 0, showAll = false;
+  let data, said = null, route, sleep = 0, alt = 0, showAll = false;
   const stops = new Set();
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
@@ -64,11 +64,13 @@
   const restAt = (m) => route.rests.filter((r) => Math.abs(r[0] - m) <= 1).sort((a, b) => Math.abs(a[0] - m) - Math.abs(b[0] - m))[0];
   const roadAt = (m) => { let n = ''; for (const [t, name] of route.roads) { if (t > m) break; n = name; } return n; };
   const lines = () => ({ side: swayLine(route), drive: drowsyLine(route) });
-  const hard = (l) => (seat === 'side' ? spans(l.side, bigCut, 6).filter((s) => s.n >= 3) : spans(l.drive, drowsyCut, 6).filter((s) => s.n >= 5));
+  const long = (line, cut, n) => spans(line, cut, 6).filter((s) => s.n >= n);
+  const hard = (l) => ({ side: long(l.side, bigCut, 3), drive: long(l.drive, drowsyCut, 5) });
+  const total = (h) => h.reduce((x, s) => x + s.n, 0);
 
   // ---- 그림: 아래는 곧은 도로, 위는 졸음 선과 멀미 선 ----
   // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
-  const L = 30, TOP = 30, BASE = 176, ROAD = 226, STOP = 250, H = 290;
+  const L = 30, TOP = 34, BASE = 178, ROAD = 230, STOP = 254, H = 288;
   let W = 720, view = null;
   const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
   const Y = (v) => BASE - 3 - v * (BASE - TOP - 14);
@@ -82,81 +84,85 @@
       return sum / all;
     });
   }
-  const path = (line) => line.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
-  function drawScene() {
+  const path = (line, a = 0, b = line.length) => line.slice(a, b).map((v, i) => `${i ? 'L' : 'M'}${X(a + i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  function drawScene(l, h) {
     W = Math.max(280, $('scene').clientWidth);
-    const l = lines(), h = hard(l), other = seat === 'side' ? 'drive' : 'side';
-    view = { me: l[seat], drive: soft(l.drive, drowsyCut), side: soft(l.side, bigCut) };
-    const peak = h.length ? h.reduce((x, y) => (y.n > x.n ? y : x)) : null;
-    const bands = h.map((s) => `<rect x="${X(s.a).toFixed(1)}" y="${TOP}" width="${Math.max(6, X(Math.min(s.b, route.min - 1)) - X(s.a)).toFixed(1)}" height="${BASE - TOP}" rx="6" fill="var(--${seat})" opacity=".13"/>`).join('');
-    const label = peak ? `<text x="${X(peak.a) > W - 170 ? W - L : X(peak.a).toFixed(1)}" y="20" text-anchor="${X(peak.a) > W - 170 ? 'end' : 'start'}" class="strong">${clock(peak.a)}부터 조심</text>` : '';
-    const line = (k, w) => `<path d="${path(view[k])}" fill="none" stroke="var(--${k})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const spots = route.rests.map(([m, name]) => { const x = X(m).toFixed(1); return stops.has(m)
+    view = { l, h, drive: soft(l.drive, drowsyCut), side: soft(l.side, bigCut) };
+    // 온 길은 옅게, 조심할 구간만 진하게 그린다
+    const draw = (k) => `<g stroke="var(--${k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path(view[k])}" stroke-width="2.5" opacity=".5"/>${h[k].map((s) => `<path d="${path(view[k], s.a, s.b)}L${X(s.b - 1).toFixed(1)} ${BASE}L${X(s.a).toFixed(1)} ${BASE}Z" fill="var(--${k})" stroke="none" opacity=".12"/><path d="${path(view[k], s.a, s.b)}" stroke-width="4.5"/>`).join('')}</g>`;
+    const spot = ([m, name]) => { const x = X(m).toFixed(1); return stops.has(m)
       ? `<circle cx="${x}" cy="${STOP}" r="10" fill="var(--mark)"/><text x="${x}" y="${STOP + 4.5}" text-anchor="middle" class="p">P</text>`
-      : isShelter(name) ? `<circle cx="${x}" cy="${STOP}" r="3.5" fill="var(--bg)" stroke="var(--soft)" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${STOP}" r="4.5" fill="var(--soft)"/>`; });
+      : isShelter(name) ? `<circle cx="${x}" cy="${STOP}" r="3.5" fill="var(--bg)" stroke="var(--dot)" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${STOP}" r="4.5" fill="var(--dot)"/>`; };
     // 고른 쉴 곳을 맨 위에 그린다
-    const order = route.rests.map((r, i) => [stops.has(r[0]), spots[i]]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('');
-    $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}">
-      ${bands}${label}
+    const order = [...route.rests].sort((x, y) => stops.has(x[0]) - stops.has(y[0])).map(spot).join('');
+    const wide = innerWidth > W + 40;
+    $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}. 졸음 ${$('sumdrive').textContent}. 멀미 ${$('sumside').textContent}">
       <line x1="${L}" x2="${W - L}" y1="${BASE}" y2="${BASE}" stroke="var(--line)"/>
-      <path d="${path(view[seat])}L${X(route.min - 1).toFixed(1)} ${BASE}L${L} ${BASE}Z" fill="var(--${seat})" opacity=".14"/>
-      ${line(other, 2)}${line(seat, 3.5)}
-      <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${innerWidth > W + 40 ? 9 : 0}" fill="var(--road)"/>
-      <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--mark)" stroke-width="2" stroke-dasharray="12 10"/>
+      ${draw('drive')}${draw('side')}
+      <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${wide ? 9 : 0}" fill="var(--road)"/>
+      <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="12 10"/>
       ${order}
-      <text x="20" y="${H - 8}">${clock(0)} 출발</text><text x="${W - 20}" y="${H - 8}" text-anchor="end">${clock(route.min)} 도착</text>
-      <line id="now" y2="${ROAD - 30}" stroke="var(--ink)" stroke-width="1" opacity=".45"/>
-      <circle id="dot-${other}" fill="var(--${other})" stroke="var(--bg)" stroke-width="2"/>
-      <circle id="dot-${seat}" r="7" fill="var(--${seat})" stroke="var(--bg)" stroke-width="2"/>
-      <g id="car"><circle class="ring" cy="-14" r="30" fill="none" stroke="var(--mark)" stroke-width="3"/><path d="M-14 -15L-9 -25Q-8 -27 -5.5 -27H5Q7.5 -27 9 -25L15 -15Z" fill="var(--glass)" stroke="var(--edge)" stroke-width="2" stroke-linejoin="round"/><path d="M0 -26V-15" stroke="var(--edge)" stroke-width="2"/><rect x="-22" y="-16" width="44" height="13" rx="5.5" fill="var(--car)" stroke="var(--edge)" stroke-width="2"/><g fill="var(--edge)" stroke="var(--glass)" stroke-width="2"><circle cx="-12" cy="-3" r="5"/><circle cx="12" cy="-3" r="5"/></g></g>
+      <text x="20" y="${H - 6}">${clock(0)} 출발</text><text x="${W - 20}" y="${H - 6}" text-anchor="end">${clock(route.min)} 도착</text>
+      <line id="now" y1="${TOP - 8}" y2="${ROAD - 30}" stroke="var(--ink)" opacity=".3"/>
+      <text id="nowt" y="18" text-anchor="middle" class="strong"></text>
+      <circle id="dot-side" fill="var(--side)" stroke="var(--bg)" stroke-width="2.5"/>
+      <circle id="dot-drive" r="7" fill="var(--drive)" stroke="var(--bg)" stroke-width="2.5"/>
+      <g id="car"><circle class="ring" cy="-14" r="30" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="M-14 -15L-9 -25Q-8 -27 -5.5 -27H5Q7.5 -27 9 -25L15 -15Z" fill="var(--glass)" stroke="var(--edge)" stroke-width="2" stroke-linejoin="round"/><path d="M0 -26V-15" stroke="var(--edge)" stroke-width="2"/><rect x="-22" y="-16" width="44" height="13" rx="5.5" fill="var(--mark)" stroke="var(--edge)" stroke-width="2"/><g fill="var(--edge)" stroke="var(--glass)" stroke-width="2"><circle cx="-12" cy="-3" r="5"/><circle cx="12" cy="-3" r="5"/></g></g>
     </svg>`;
     moveCar();
   }
-  // 지금 보는 위치에 자동차와 두 선의 점을 옮긴다
+  // 지금 보는 위치에 자동차와 두 선의 점을 옮기고, 그곳의 상태를 말한다
   function moveCar() {
-    const m = Math.min(+$('pos').value, route.min - 1), x = X(m).toFixed(1), other = seat === 'side' ? 'drive' : 'side';
-    const y1 = Y(view[seat][m]), y2 = Y(view[other][m]);
+    const { l, h } = view, m = Math.min(+$('pos').value, route.min - 1), x = X(m).toFixed(1);
+    const y1 = Y(view.drive[m]), y2 = Y(view.side[m]);
     $('car').setAttribute('transform', `translate(${x} ${ROAD})`);
-    const now = $('now'); now.setAttribute('x1', x); now.setAttribute('x2', x); now.setAttribute('y1', Math.min(y1, y2).toFixed(1));
-    for (const [k, y] of [[seat, y1], [other, y2]]) { $(`dot-${k}`).setAttribute('cx', x); $(`dot-${k}`).setAttribute('cy', y.toFixed(1)); }
+    $('now').setAttribute('x1', x); $('now').setAttribute('x2', x);
+    $('nowt').setAttribute('x', Math.max(54, Math.min(W - 54, X(m))).toFixed(1)); $('nowt').textContent = clock(m);
+    for (const [k, y] of [['drive', y1], ['side', y2]]) { $(`dot-${k}`).setAttribute('cx', x); $(`dot-${k}`).setAttribute('cy', y.toFixed(1)); }
     // 두 점이 겹치면 뒤의 점을 키워 둘 다 보이게 한다
-    $(`dot-${other}`).setAttribute('r', Math.abs(y1 - y2) < 11 ? 11 : 6);
-    $('pos').setAttribute('aria-valuetext', `${clock(m)}, 출발 ${dur(m)} 뒤`);
+    $('dot-side').setAttribute('r', Math.abs(y1 - y2) < 12 ? 11.5 : 7);
     const rest = restAt(m), btn = $('herebtn');
     btn.classList.toggle('off', !rest);
     btn.disabled = !rest;
     if (rest) { btn.dataset.at = rest[0]; btn.textContent = stops.has(rest[0]) ? '안 쉬기' : '여기서 쉬기'; }
-    const v = view.me[m], where = rest ? rest[1] : roadAt(m), at = `${clock(m)}${where ? `, ${where}` : ''}. `;
-    const next = hard(lines()).find((s) => s.a > m);
-    let t;
-    if (seat === 'side') t = v >= bigCut ? '많이 흔들려요. 휴대폰을 내려놓고 멀리 앞을 보세요.' : v > 0 ? '조금 흔들려요.' : next ? `앞으로 ${dur(next.a - m)}은 편한 길이에요.` : '도착할 때까지 편한 길이에요.';
-    else t = v >= drowsyCut ? '졸리기 쉬워요. 옆에서 말을 걸어 주세요.' : next ? `${dur(next.a - m)} 뒤부터 졸리기 쉬워요.` : '남은 길은 졸음이 덜 쌓여요.';
-    if (seat === 'drive') {
-      let c = depMin() + m;
-      stops.forEach((s) => { if (s < m) c += REST; });
-      c %= 1440;
-      if (dayPart(c) >= 0.1) t += ` ${c >= 1260 || c < 120 ? '밤이라' : c < 360 ? '새벽이라' : c < 600 ? '이른 아침이라' : '오후 이맘때는'} 더 졸린 때예요.`;
+    const say = [];
+    if (l.drive[m] >= drowsyCut) say.push('졸리기 쉬워요. 옆에서 말을 걸어 주세요.');
+    if (l.side[m] >= bigCut) say.push('많이 흔들려요. 휴대폰을 내려놓고 멀리 앞을 보세요.');
+    else if (l.side[m] > 0) say.push('조금 흔들려요.');
+    if (!say.length) {
+      const next = [...h.drive, ...h.side].map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0];
+      say.push(next === undefined ? '도착할 때까지 편한 길이에요.' : `앞으로 ${dur(next - m)}은 편한 길이에요.`);
     }
-    $('here').textContent = at + t + (m ? '' : ' 자동차를 끌면 가는 길을 미리 볼 수 있어요.');
+    let c = depMin() + m;
+    stops.forEach((s) => { if (s < m) c += REST; });
+    c %= 1440;
+    if (dayPart(c) >= 0.1) say.push(`${c >= 1260 || c < 120 ? '밤이라' : c < 360 ? '새벽이라' : c < 600 ? '이른 아침이라' : '오후 이맘때는'} 더 졸린 때예요.`);
+    $('where').textContent = rest ? rest[1] : roadAt(m) || (m ? '이름 없는 길' : '출발');
+    $('here').textContent = say.join(' ');
+    $('pos').setAttribute('aria-valuetext', `${clock(m)}, 출발 ${dur(m)} 뒤`);
   }
+
   // ---- 말 ----
-  function sentence(h) {
-    const some = seat === 'side' ? swayLine(route).filter((v) => v > 0).length : 0;
-    if (!h.length) return seat === 'side' ? `크게 흔들리는 곳이 없어요. ${some >= 5 ? `조금 굽은 길만 ${dur(some)} 있어요.` : '끝까지 편한 길이에요.'}` : stops.size ? '이렇게 쉬면 졸리기 쉬운 구간이 거의 없어요.' : '졸음이 많이 쌓이기 전에 도착해요.';
-    const n = h.reduce((x, s) => x + s.n, 0), big = h.reduce((x, y) => (y.n > x.n ? y : x));
-    if (seat === 'side') return `${dur(route.min)} 중 ${dur(n)}만 조심하면 돼요. ${big.b >= route.min - 8 ? '도착 직전이 고비예요.' : `${clock(big.a)}쯤이 고비예요.`}`;
-    return `${clock(h[0].a)}부터 졸리기 쉬워요. 모두 ${dur(n)}이에요.`;
+  function drawSummary(l, h) {
+    const from = $('from').selectedOptions[0].text, to = data.places[$('to').value].name;
+    const s = `${from}에서 ${to}까지 ${dur(route.min)}`;
+    if ($('say').textContent !== s) $('say').textContent = s;
+    const some = l.side.filter((v) => v > 0).length;
+    const put = (id, strong, more) => { const b = document.createElement('b'), e = document.createElement('span'); b.textContent = strong; e.textContent = more; $(id).replaceChildren(b, ' ', e); };
+    const when = (x) => [`${clock(x[0].a)}부터 조심`, x.length > 1 ? `${x.length}곳에서 모두 ${dur(total(x))}` : dur(total(x))];
+    if (sleep === 2) put('sumdrive', '오늘은 운전하지 마세요', '잠이 너무 모자라요');
+    else put('sumdrive', ...(h.drive.length ? when(h.drive) : ['괜찮아요', stops.size ? '쉬어 가면 덜 졸려요' : '많이 졸리기 전에 도착해요']));
+    put('sumside', ...(h.side.length ? when(h.side) : ['괜찮아요', some >= 5 ? `조금 굽은 길만 ${dur(some)}` : '크게 흔들리는 곳이 없어요']));
   }
-  // 옆자리: 첫 고비 전 마지막 쉴 곳. 운전석: 두 시간을 넘기기 전 마지막 쉴 곳들.
-  function suggest(h) {
-    const R = route.rests.map((r) => r[0]);
-    if (seat === 'side') { const m = h.length ? R.filter((r) => r <= h[0].a).pop() : undefined; return m === undefined ? [] : [m]; }
-    // 추천대로 쉬었다고 치고, 다음에 졸리기 시작하는 때를 찾아 그 앞 쉴 곳을 고른다.
-    const out = [];
+  // 멀미: 첫 고비 전 마지막 쉴 곳
+  function beforeSway(h) { return h.side.length ? route.rests.map((r) => r[0]).filter((r) => r <= h.side[0].a).pop() : undefined; }
+  // 졸음: 추천대로 쉬었다고 치고, 다음에 졸리기 시작하는 때를 찾아 그 앞 쉴 곳을 고른다.
+  function beforeDrowsy() {
+    const R = route.rests.map((r) => r[0]), out = [];
     for (;;) {
       const taken = new Set([...stops, ...out]); // 이미 고른 쉴 곳도 함께 셈한다
       let at;
-      for (const next of spans(drowsyLine(route, taken), drowsyCut, 6).filter((s) => s.n >= 5)) {
+      for (const next of long(drowsyLine(route, taken), drowsyCut, 5)) {
         const last = Math.max(0, ...[...taken].filter((r) => r <= next.a));
         at = R.filter((r) => r > last + 20 && r <= next.a).pop() ?? R.find((r) => r > Math.max(last + 20, next.a) && r < next.b && !taken.has(r));
         if (at !== undefined) break;
@@ -167,17 +173,17 @@
   }
   // 추천한 곳에서 모두 쉬어도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
-    const n = spans(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 6).filter((s) => s.n >= 5).reduce((x, s) => x + s.n, 0);
+    const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
     return n ? ` 다 쉬어도 졸리기 쉬운 구간이 ${dur(n)} 남으니, 출발 시각을 옮겨 보세요.` : '';
   }
   function drawRests(h) {
-    const good = suggest(h), box = $('rests');
-    const list = route.rests.filter(([m]) => showAll || good.includes(m) || stops.has(m));
+    const nap = beforeDrowsy(), sway = beforeSway(h), good = new Set([...nap, ...(sway === undefined ? [] : [sway])]), box = $('rests');
+    const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
-    $('resth').textContent = seat === 'side' ? '흔들리기 전에 쉴 곳' : '졸리기 전에 쉴 곳';
+    const any = h.drive.length || h.side.length;
     $('restmsg').textContent = !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
-      : seat === 'side' ? (good.length ? '고비 전에 마지막으로 쉴 수 있는 곳이에요. 먹는 멀미약은 보통 타기 30분에서 1시간 전에 먹습니다.' : h.length ? '고비 전에는 쉴 곳이 없어요. 출발 전에 준비하세요.' : '꼭 쉬지 않아도 되는 길이에요.')
-      : (good.length ? '누르면 그곳에서 15분 쉬는 것으로 계산해 선이 내려가요.' : h.length ? '졸리기 전에 알맞은 쉴 곳이 없어요.' : '꼭 쉬지 않아도 되지만, 졸리면 바로 쉬세요.') + leftover(good);
+      : (good.size || stops.size ? '고르면 15분 쉬는 것으로 계산해 졸음 선이 내려가요.' : any ? '조심할 구간 앞에 알맞은 쉴 곳이 없어요. 출발 전에 쉬고 가세요.' : '꼭 쉬지 않아도 되지만, 졸리면 바로 쉬세요.') + leftover(nap);
+    $('pill').hidden = !h.side.length;
     box.innerHTML = '';
     for (const [m, name] of list) {
       const li = document.createElement('li'), b = document.createElement('button'), on = stops.has(m);
@@ -185,29 +191,33 @@
       b.innerHTML = '<span class="t"></span><span class="n"><b></b><small></small></span><span class="s"></span>';
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
-      const gap = seat === 'side' && h.length && good.includes(m) ? `고비 ${dur(Math.max(0, h[0].a - m))} 전` : good.includes(m) ? '여기서 쉬면 좋아요' : `출발 ${dur(m)} 뒤`;
-      b.querySelector('small').textContent = gap;
+      const why = [];
+      if (nap.includes(m)) why.push('졸리기 전에 쉬기 좋아요');
+      if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
+      b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '쉬어 감' : '쉬기';
       b.onclick = () => { on ? stops.delete(m) : stops.add(m); render(); };
       li.append(b); box.append(li);
     }
     if (focus) { const f = box.querySelector(`[data-stop="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
     const more = $('more');
-    more.hidden = route.rests.length <= good.length;
-    more.textContent = showAll ? '추천한 곳만 보기' : `가는 길 쉴 곳 ${route.rests.length}곳 모두 보기`;
+    more.hidden = !showAll && route.rests.length <= list.length;
+    more.textContent = showAll ? '추천한 곳만 보기' : `쉴 곳 ${route.rests.length}곳 모두 보기`;
     more.setAttribute('aria-expanded', showAll);
   }
   function drawAlt() {
     const all = current(), box = $('alt');
     const bad = (r) => swayLine(r).filter((v) => v >= bigCut).length;
     box.hidden = true;
-    if (seat !== 'side' || all.length < 2) return;
+    if (all.length < 2) return;
     const o = all[1 - alt], diff = o.min - route.min, a = bad(route), b = bad(o);
     // 앞뒤가 뚜렷이 다를 때만 보여 준다
     if (alt === 0 && !(a - b >= 5 && diff <= 40)) return;
     box.hidden = false;
-    const time = diff === 0 ? '걸리는 시간이 같고' : `${dur(Math.abs(diff))} ${diff > 0 ? '더 걸리고' : '덜 걸리고'}`;
-    $('altbtn').textContent = alt === 0 ? `${time} 크게 흔들리는 시간이 ${dur(a)}에서 ${b ? `${dur(b)}으로 줄어드는` : '없어지는'} 길 보기` : `빠른 길로 돌아가기 (${time} 크게 흔들리는 시간 ${b ? dur(b) : '없음'})`;
+    const time = diff === 0 ? '걸리는 시간은 같아요' : `${dur(Math.abs(diff))} ${diff > 0 ? '더 걸려요' : '덜 걸려요'}`;
+    $('alth').textContent = alt === 0 ? '덜 흔들리는 길이 있어요' : '덜 흔들리는 길을 보고 있어요';
+    $('altmsg').textContent = alt === 0 ? `크게 흔들리는 시간이 ${dur(a)}에서 ${b ? `${dur(b)}으로 줄고` : '없어지고'}, ${time}.` : `빠른 길은 ${time}. 크게 흔들리는 시간은 ${b ? dur(b) : '없음'}.`;
+    $('altbtn').textContent = alt === 0 ? '이 길로 보기' : '빠른 길로 돌아가기';
   }
   // 이번 주 AI 답을 센 값(data/genrank.json, tools/genrank.ps1이 만든다)
   function drawAI() {
@@ -230,7 +240,7 @@
   const NOTE = '내 위치는 약 100m 단위로 뭉뚱그려 길찾기 서버(OSRM)에 보내고, 이 앱에는 저장하지 않아요.';
   function note(text, bad) { const n = $('note'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('bad', !!bad); }
   function busy(on, text) {
-    document.querySelectorAll('.seats, .road, .near, #sleep, #alt').forEach((e) => { e.inert = on; });
+    document.querySelectorAll('.road, .near, #alt').forEach((e) => { e.inert = on; });
     document.documentElement.toggleAttribute('data-busy', on);
     if (on) $('say').textContent = text;
   }
@@ -290,16 +300,9 @@
   }
 
   function render() {
-    const h = hard(lines());
-    document.documentElement.dataset.seat = seat;
-    $('seat-drive').setAttribute('aria-pressed', seat === 'drive');
-    $('seat-side').setAttribute('aria-pressed', seat === 'side');
-    $('sleep').hidden = seat !== 'drive';
-    document.querySelectorAll('[data-sleep]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sleep === sleep));
-    $('sleepmsg').textContent = sleep === 2 ? '오늘은 다른 사람이 운전하거나, 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.' : '';
-    const s = seat === 'drive' && sleep === 2 ? '오늘은 운전대를 잡지 않는 게 좋아요.' : sentence(h);
-    if ($('say').textContent !== s) $('say').textContent = s;
-    drawScene(); drawAlt(); drawRests(h); drawAI();
+    const l = lines(), h = hard(l);
+    $('sleepmsg').hidden = sleep !== 2;
+    drawSummary(l, h); drawScene(l, h); drawAlt(); drawRests(h); drawAI();
   }
   function pickRoute(i) {
     alt = i; route = current()[i]; stops.clear(); showAll = false;
@@ -340,12 +343,10 @@
     $('from').onchange = () => choose(true);
     $('to').onchange = () => choose(false);
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
-    $('seat-drive').onclick = () => { seat = 'drive'; render(); };
-    $('seat-side').onclick = () => { seat = 'side'; render(); };
     $('altbtn').onclick = () => pickRoute(1 - alt);
     $('more').onclick = () => { showAll = !showAll; render(); };
     $('pos').oninput = () => moveCar();
-    document.querySelectorAll('[data-sleep]').forEach((b) => { b.onclick = () => { sleep = +b.dataset.sleep; render(); }; });
+    $('sleep').onchange = () => { sleep = +$('sleep').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;
     const drag = (e) => {
@@ -364,7 +365,7 @@
     $('scene').addEventListener('pointerdown', drag);
     $('scene').addEventListener('pointermove', drag);
     pickRoute(0);
-    new ResizeObserver(() => { if (route && Math.abs($('scene').clientWidth - W) > 1) drawScene(); }).observe($('scene'));
+    new ResizeObserver(() => { if (route && Math.abs($('scene').clientWidth - W) > 1) drawScene(view.l, view.h); }).observe($('scene'));
   }
   start();
 })();
