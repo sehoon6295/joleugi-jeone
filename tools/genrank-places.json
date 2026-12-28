@@ -5,7 +5,7 @@
   "questions": [
     { "slug": "travel-mountains-best-general", "places": { "naejangsan": "내장산", "seoraksan": "설악산", "juwangsan": "주왕산" } },
     { "slug": "travel-mountains-best-general-2", "places": { "taebaeksan": "태백산", "deogyusan": "덕유산" } },
-    { "slug": "travel-beaches-best-general", "places": { "gyeongpo": "경포", "sokcho": "속초", "haeundae": "해운대", "hyeopjae": "협재" } },
+    { "slug": "travel-beaches-best-general", "places": { "gyeongpo": "경포", "sokcho": "속초\\s*(해수욕장|해변)", "haeundae": "해운대", "hyeopjae": "협재" } },
     { "slug": "travel-parks-best-general-2", "places": { "jirisan": "지리산", "taean": "몽산포", "byeonsan": "고사포" } },
     { "slug": "travel-attractions-best-general", "places": { "gyeongju": "경주", "jeonju": "전주" } },
     { "slug": "travel-islands-best-general", "places": { "tongyeong": "통영", "jaeundo": "자은도", "seogwipo": "서귀포" } },

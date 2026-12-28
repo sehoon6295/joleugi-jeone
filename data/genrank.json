@@ -1,11 +1,11 @@
 {
     "week":  "2026-12-27",
-    "by":  "hand",
+    "by":  "api",
     "words":  {
-                  "total":  115,
+                  "total":  48,
                   "drowsy":  0,
-                  "sick":  1,
-                  "ship":  1
+                  "sick":  0,
+                  "ship":  0
               },
     "places":  {
                    "naejangsan":  {
@@ -26,12 +26,6 @@
                                      "n":  4,
                                      "total":  6
                                  },
-                   "jirisan":  {
-                                   "slug":  "travel-parks-best-general-2",
-                                   "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
-                                   "n":  4,
-                                   "total":  6
-                               },
                    "taebaeksan":  {
                                       "slug":  "travel-mountains-best-general-2",
                                       "title":  "겨울 눈꽃 산행하기 좋은 산 어디야?",
@@ -62,6 +56,18 @@
                                     "n":  5,
                                     "total":  6
                                 },
+                   "hyeopjae":  {
+                                    "slug":  "travel-beaches-best-general",
+                                    "title":  "국내 해수욕장 추천해 줘",
+                                    "n":  5,
+                                    "total":  6
+                                },
+                   "jirisan":  {
+                                   "slug":  "travel-parks-best-general-2",
+                                   "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
+                                   "n":  4,
+                                   "total":  6
+                               },
                    "taean":  {
                                  "slug":  "travel-parks-best-general-2",
                                  "title":  "국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?",
@@ -98,10 +104,10 @@
                                    "n":  1,
                                    "total":  6
                                },
-                   "seongsan":  {
-                                    "slug":  "travel-unesco-best-general-2",
-                                    "title":  "유네스코 자연유산 중에 가볼 만한 곳 어디야?",
-                                    "n":  5,
+                   "seogwipo":  {
+                                    "slug":  "travel-islands-best-general",
+                                    "title":  "국내 섬 여행지 추천해 줘",
+                                    "n":  2,
                                     "total":  6
                                 },
                    "hallasan":  {
@@ -110,15 +116,9 @@
                                     "n":  4,
                                     "total":  6
                                 },
-                   "seogwipo":  {
-                                    "slug":  "travel-islands-best-general",
-                                    "title":  "국내 섬 여행지 추천해 줘",
-                                    "n":  2,
-                                    "total":  6
-                                },
-                   "hyeopjae":  {
-                                    "slug":  "travel-beaches-best-general",
-                                    "title":  "국내 해수욕장 추천해 줘",
+                   "seongsan":  {
+                                    "slug":  "travel-unesco-best-general-2",
+                                    "title":  "유네스코 자연유산 중에 가볼 만한 곳 어디야?",
                                     "n":  5,
                                     "total":  6
                                 }
