@@ -8,6 +8,7 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙에 내려고 만드는 �
 
 - 여행지 목록은 이번 주 AI 답이 추천한 곳입니다. GenRank의 국내 여행 질문 7개에서 답 2편 이상이 추천한 곳을 질문별로 묶어 보여 줍니다.
 - 출발지, 여행지, 출발 시각을 고르면 졸음 선과 멀미 선을 그래프로 그립니다. 그 아래 도로에서 자동차를 끌면 두 선의 점이 함께 움직입니다.
+- 입체 장면 두 개가 그래프와 함께 움직입니다. **달리는 길**은 흔들리는 구간에서 굽고 기울며, 졸린 구간에서 눈꺼풀이 내려옵니다. **지도**는 실제 땅 높이 위에 길과 조심할 구간을 그립니다.
 - 휴게소와 졸음쉼터를 도로 아래에 점으로 찍고, 쉬어 갈 곳을 고르면 졸음 선이 내려갑니다.
 - 덜 흔들리는 다른 길이 있으면 알려 줍니다.
 - 내 위치에서 출발하는 길도 계산합니다. 위치는 약 100m 단위로 줄여 길찾기 서버에 보냅니다.
@@ -22,6 +23,8 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙에 내려고 만드는 �
 - 두 선의 높이 기준은 임시로 정한 값이며, 실제 경험과 맞는지 아직 확인하지 않았습니다.
 - 교통 정체, 급정거, 오르막은 들어 있지 않습니다.
 - AI 답은 스크립트를 직접 돌릴 때만 새로 받습니다. 매주 자동으로 받는 기능은 아직 없습니다. 졸음과 멀미를 말한 답은 낱말이 나오는지로 셉니다.
+- 달리는 장면은 실제 풍경이 아닙니다. 주변 땅 높이, 바다 쪽, 시각, 굽은 정도, 휴게소 이름은 자료를 따르고 나무와 건물, 굽이의 방향은 꾸며 그립니다.
+- 3D를 못 쓰는 기기에서는 입체 장면 없이 글과 그래프만 나옵니다.
 - 길찾기에 쓰는 OSRM 공개 서버는 시험용이라 멈출 수 있습니다. 주요 출발지의 길은 `data/routes.json`에 미리 계산해 두었습니다.
 
 ## 실행
@@ -32,7 +35,7 @@ Windows PowerShell에서:
 powershell -ExecutionPolicy Bypass -File tools/serve.ps1
 ```
 
-그다음 http://localhost:5179 를 엽니다. 길 자료를 다시 만들 때는 `-AllowSave`를 붙여 실행하고 `/tools/build.html`에서 콘솔로 `build()`를 부릅니다.
+그다음 http://localhost:5179 를 엽니다. 길 자료를 다시 만들 때는 `-AllowSave`를 붙여 실행하고 `/tools/build.html`에서 콘솔로 `build()`를 부릅니다. 땅 높이는 `relief()`로 만듭니다.
 
 ## AI 답 받아 오기
 
@@ -54,8 +57,9 @@ powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
 | 파일 | 하는 일 |
 |---|---|
 | `index.html`, `style.css`, `app.js` | 화면 |
+| `scene.js` | 입체 장면(달리는 길, 지도) |
 | `engine.js` | 멀미, 단조로움, 쉴 곳 계산 |
-| `data/` | 미리 계산한 길과 전국 쉴 곳 |
+| `data/` | 미리 계산한 길과 길 모양, 전국 쉴 곳, 땅 높이 |
 | `tools/` | 자료 만들기, 로컬 서버 |
 | `WORKLOG.md` | 작업 기록 |
 
@@ -63,4 +67,6 @@ powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
 
 - 여행지 추천 답: [GenRank.com](https://www.genrank.com/ko-kr)
 - 길 계산: [OSRM](https://project-osrm.org/), 지도 자료 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
+- 땅 높이: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (SRTM, ETOPO1 등)
+- 입체 그림: [three.js](https://threejs.org/), 글꼴: [Pretendard](https://github.com/orioncactus/pretendard). 둘 다 jsDelivr에서 받습니다.
 - 코드와 문서는 Claude Code(Claude)와 함께 만들었습니다. 주제와 방향은 사람이 정했고, 코드 작성과 시험은 AI가 했습니다.

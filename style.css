@@ -15,7 +15,7 @@
 * { box-sizing: border-box; }
 html { background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 16px/1.6 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
-main { max-width: 680px; margin: 0 auto; padding: 32px 20px 56px; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 56px; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1 { font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.03em; }
 h2 { font-size: 22px; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
@@ -55,8 +55,27 @@ button { cursor: pointer; }
 #scene text.p { fill: #1d2b22; font-weight: 700; }
 #scene .ring { visibility: hidden; }
 #pos:focus-visible + #scene .ring { visibility: visible; }
-.now { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 18px; min-height: 76px; }
+#stage { position: relative; height: 420px; margin-top: 18px; border-radius: 22px; overflow: hidden; background: linear-gradient(#8fcbe0, #dff0e6 58%); }
+#view3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#stage.wait #view3d { opacity: 0; }
+#stage[data-mode="map"] #view3d { touch-action: pan-y; cursor: grab; }
+.now { position: absolute; left: 14px; top: 14px; max-width: min(400px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 10px 16px 11px; border-radius: 16px; background: var(--panel); font-size: 15px; line-height: 1.5; }
 .now p { color: var(--soft); }
+#stage[data-mode="map"] .now p { display: none; }
+.lid { position: absolute; left: -12%; right: -12%; height: 62%; background: #070a10; opacity: .88; pointer-events: none; }
+.lid.top { bottom: 100%; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(calc(var(--lid, 0) * 52%)); }
+.lid.low { top: 100%; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(calc(var(--lid, 0) * -34%)); }
+#stage[data-mode="map"] .lid, #stage.wait .lid, #stage:not([data-mode="map"]) .tag, #stage.wait .tag { display: none; }
+.tag { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 9px; background: #1d2b22; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.tag.end { background: #c93f28; }
+.views { position: absolute; left: 14px; bottom: 14px; display: flex; padding: 3px; border-radius: 25px; background: var(--panel); }
+.views button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: transparent; font-weight: 600; }
+.views button[aria-pressed="true"] { background: var(--pick); color: var(--pickink); }
+.views button:disabled { opacity: .4; cursor: default; }
+#play { position: absolute; right: 14px; bottom: 14px; min-height: 50px; padding: 0 22px; border: 0; border-radius: 25px; background: var(--mark); color: #1d2b22; font-weight: 700; }
+#stage.flat { height: auto; background: none; overflow: visible; }
+#stage.flat > :not(.now) { display: none; }
+#stage.flat .now { position: static; max-width: none; }
 #herebtn, #altbtn { flex: none; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 22px; background: var(--pick); color: var(--pickink); font-weight: 600; }
 #herebtn.off { display: none; }
 .key { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; font-size: 13px; color: var(--soft); }
@@ -64,7 +83,7 @@ button { cursor: pointer; }
 .key .tip { margin-left: auto; }
 .key i { border-radius: 50%; background: var(--dot); width: 9px; height: 9px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-[data-busy] #sum, [data-busy] #scene, [data-busy] .now, [data-busy] .key, [data-busy] .near, [data-busy] #alt { opacity: .25; }
+[data-busy] #sum, [data-busy] #scene, [data-busy] #stage, [data-busy] .key, [data-busy] .near, [data-busy] #alt { opacity: .25; }
 
 #alt { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 32px; padding: 16px 0; border: solid var(--line); border-width: 1px 0; }
 #alt p { color: var(--soft); font-size: 15px; }
@@ -91,6 +110,7 @@ footer p + p { margin-top: 8px; }
 @media (max-width: 660px) {
   main { padding-top: 24px; }
   h2 { font-size: 20px; }
+  #stage { height: 400px; margin-left: -8px; margin-right: -8px; }
   #trip { grid-template-columns: 1fr 1.25fr; }
   .field:nth-child(3)::before { display: none; }
   .field:nth-child(n+3) { box-shadow: 0 -1px var(--line); }

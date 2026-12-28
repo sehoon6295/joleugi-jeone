@@ -44,6 +44,7 @@ async function build(fresh) {
   const places = await getPlaces();
   if (!rests || !Object.keys(places).length) { state.step = '자료 없음'; return; }
   const out = { made: new Date().toISOString().slice(0, 10), origins: {}, places: {}, routes: {} };
+  const lines = {}; // 길 모양은 지도에서만 쓰므로 출발지별 파일로 나눈다
   Object.assign(state, { failed: [], ferry: [], snap: {}, out });
   for (const [k, v] of Object.entries(ORIGINS)) out.origins[k] = v[0];
   for (const [k, v] of Object.entries(places)) out.places[k] = { name: v.name, at: v.at, jeju: v.jeju ? 1 : 0 };
@@ -58,12 +59,44 @@ async function build(fresh) {
     // 배를 타는 길은 뺀다
     const land = j.routes.filter((r) => !r.legs[0].steps.some((s) => s.mode === 'ferry'));
     if (!land.length) { state.ferry.push(id); continue; }
-    out.routes[id] = land.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests); delete a.debug; return a; });
+    out.routes[id] = land.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests); delete a.debug; ((lines[ok] ??= {})[pk] ??= []).push(a.line); delete a.line; return a; });
     state.snap[pk] = Math.round(j.waypoints[1].distance);
   }
   // 받지 못한 길이 많으면 있던 자료를 덮지 않는다
   if (state.failed.length > 5) { state.step = '실패가 많아 저장하지 않음'; return; }
+  for (const [ok, l] of Object.entries(lines)) if (!(await save(`lines-${ok}.json`, l)).ok) { state.step = '길 모양 저장 실패'; return; }
   const r = await save('routes.json', out);
   state.step = r.ok ? '끝' : '저장 실패 ' + r.status;
   log(state.step);
+}
+
+// 우리나라 땅 높이를 성긴 격자로 줄인다. 한 칸은 약 2km, 값 하나는 1바이트.
+// 0~40은 바다(40에 가까울수록 칸에 땅이 많음), 41부터는 땅(8m 단위). 높이 자료: Terrain Tiles on AWS (Mapzen, SRTM·ETOPO1 등)
+async function relief() {
+  const Z = 8, X0 = 124.6, X1 = 131, Y0 = 32.8, Y1 = 39.2, DX = 0.025, DY = 0.02, n = 2 ** Z;
+  const tx = (lon) => ((lon + 180) / 360) * n, ty = (lat) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const tiles = {};
+  for (let x = Math.floor(tx(X0 - DX)); x <= Math.floor(tx(X1 + DX)); x++) for (let y = Math.floor(ty(Y1 + DY)); y <= Math.floor(ty(Y0 - DY)); y++) {
+    const r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`);
+    if (!r.ok) throw new Error('높이 자료 ' + r.status);
+    const c = new OffscreenCanvas(256, 256), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), 0, 0);
+    tiles[x + '/' + y] = g.getImageData(0, 0, 256, 256).data;
+  }
+  const at = (lon, lat) => {
+    const x = tx(lon), y = ty(lat), d = tiles[Math.floor(x) + '/' + Math.floor(y)], i = (Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)) * 4;
+    return d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
+  };
+  const cols = Math.round((X1 - X0) / DX) + 1, rows = Math.round((Y1 - Y0) / DY) + 1, v = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let sum = 0, land = 0;
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const h = at(X0 + (c + i / 7) * DX, Y1 - (r + j / 7) * DY); sum += h; if (h > 0) land++; }
+    const h = sum / 49;
+    v[r * cols + c] = land >= 25 ? Math.min(255, 41 + Math.max(0, h) / 8) : Math.round((land / 25) * 40);
+  }
+  let s = '';
+  for (const b of v) s += String.fromCharCode(b);
+  const r = await save('relief.json', { x0: X0, y1: Y1, dx: DX, dy: DY, cols, rows, v: btoa(s) });
+  state.relief = [r.status, cols, rows, Math.max(...v)];
+  return state.relief;
 }

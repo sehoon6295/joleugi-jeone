@@ -100,6 +100,21 @@
     return out;
   }
 
+  // 30초마다의 위치. 경도·위도를 만 배 한 정수로, 앞 점과의 차이만 적는다.
+  function lineOf(route, M) {
+    const g = route.geometry.coordinates, du = route.legs[0].annotation.duration, out = [];
+    let i = 0, t = 0, px = 0, py = 0;
+    for (let k = 0; k <= M * 2; k++) {
+      const s = (k / (M * 2)) * route.duration;
+      while (i < du.length - 1 && t + du[i] < s) t += du[i++];
+      const w = clamp((s - t) / (du[i] || 1), 0, 1), a = g[i], b = g[i + 1] || a;
+      const x = Math.round((a[0] + (b[0] - a[0]) * w) * 1e4), y = Math.round((a[1] + (b[1] - a[1]) * w) * 1e4);
+      out.push(x - px, y - py);
+      px = x; py = y;
+    }
+    return out;
+  }
+
   function analyze(route, rests) {
     const leg = route.legs[0], g = route.geometry.coordinates, M = Math.max(1, Math.round(route.duration / 60));
     const q = swaySquares(route), sway = [];
@@ -132,7 +147,7 @@
       return sum(ops) > 2.5 ? 10 : Math.round(clamp((560 - sum(turn)) / 360, 0.1, 1) * 100);
     });
     const r = restsOn(route, rests || [], M);
-    return { min: M, km: Math.round(route.distance / 1000), sway, mono, roads, rests: r.kept.map((x) => [x.min, x.name]), debug: r };
+    return { min: M, km: Math.round(route.distance / 1000), sway, mono, roads, rests: r.kept.map((x) => [x.min, x.name]), line: lineOf(route, M), debug: r };
   }
 
   const osrmUrl = (a, b) => `https://router.project-osrm.org/route/v1/driving/${a};${b}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2&steps=true`;

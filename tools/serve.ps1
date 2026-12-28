@@ -1,5 +1,5 @@
 # Local static server for this folder's parent (the app). Listens on localhost only.
-# -AllowSave lets tools/build.html write data\routes.json and data\rests.json (those two files only).
+# -AllowSave lets tools/build.html write routes, rests, relief and lines-* .json files in data\ (no other files).
 param([int]$Port = 5179, [switch]$AllowSave)
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.svg' = 'image/svg+xml'; '.png' = 'image/png' }
@@ -14,7 +14,7 @@ while ($listener.IsListening) {
     $rel = [Uri]::UnescapeDataString($req.Url.AbsolutePath).TrimStart('/')
     if ($req.HttpMethod -eq 'POST') {
       # The custom header forces a CORS preflight, so other sites cannot post here.
-      if ($AllowSave -and @('__save/routes.json', '__save/rests.json') -contains $rel -and $req.Headers['X-Local-Save'] -eq '1') {
+      if ($AllowSave -and $rel -cmatch '^__save/(routes|rests|relief|lines-[a-z]+)\.json$' -and $req.Headers['X-Local-Save'] -eq '1') {
         $dir = Join-Path $root 'data'
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
         $out = [IO.File]::Create((Join-Path $dir ([IO.Path]::GetFileName($rel))))
