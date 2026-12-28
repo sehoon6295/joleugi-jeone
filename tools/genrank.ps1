@@ -1,12 +1,13 @@
 # Fetches this week's AI answers from the GenRank API and writes data\genrank.json.
-# The key is read from the GENRANK_API_KEY environment variable and is never printed or saved.
+# The key is GENRANK_API_KEY, from the environment or from the .env file (not committed). It is never printed.
 # Full responses are kept in .cache\genrank\<week>\ (not committed), so a week is fetched only once.
 # On any failure the existing data\genrank.json is left as it is and the exit code is 1.
-param([string]$Base = 'https://www.genrank.com/api/v2', [string]$Out, [string]$Cache, [double]$Pause = 2.2)
+param([string]$Base = 'https://www.genrank.com/api/v2', [string]$Out, [string]$Cache, [string]$EnvFile, [double]$Pause = 2.2)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Out) { $Out = Join-Path (Join-Path $root 'data') 'genrank.json' }
+if (-not $EnvFile) { $EnvFile = Join-Path $root '.env' }
 if (-not $Cache) { $Cache = Join-Path (Join-Path $root '.cache') 'genrank' }
 $utf8 = New-Object Text.UTF8Encoding $false
 
@@ -29,8 +30,12 @@ function Get-Api([string]$Path) {
 
 try {
   $key = $env:GENRANK_API_KEY
-  if (-not $key) { $key = [Environment]::GetEnvironmentVariable('GENRANK_API_KEY', 'User') }
-  if (-not $key) { throw 'GENRANK_API_KEY is not set.' }
+  if (-not $key -and (Test-Path -LiteralPath $EnvFile)) {
+    foreach ($line in [IO.File]::ReadAllLines($EnvFile)) {
+      if ($line -match '^\s*GENRANK_API_KEY\s*=\s*(.*?)\s*$') { $key = $Matches[1].Trim('"', "'") }
+    }
+  }
+  if (-not $key) { throw 'GENRANK_API_KEY is empty. Put it in the .env file.' }
   $conf = $utf8.GetString([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'genrank-places.json'))) | ConvertFrom-Json
 
   $runs = (Get-Api '/runs?language=ko&scope=national&weeks=4' | ConvertFrom-Json).runs

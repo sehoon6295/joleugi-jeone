@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1
 
 ## AI 답 받아 오기
 
-환경 변수 `GENRANK_API_KEY`에 키를 저장한 뒤 실행합니다. 키는 화면이나 파일에 남지 않습니다.
+`.env.example`을 `.env`로 복사해 키를 넣은 뒤 실행합니다. `.env`는 올리지 않습니다. 환경 변수 `GENRANK_API_KEY`가 있으면 그것을 먼저 씁니다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
