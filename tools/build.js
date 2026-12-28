@@ -38,9 +38,9 @@ async function getRests() {
   return rests;
 }
 
-// 휴게소까지 새로 받으려면 build(true). 새로 받으면 rests.json 을 카카오맵과 맞춰 고친 내용(이름, 뺀 곳, 네 번째 칸)이 모두 사라진다. 네 번째 칸 뜻은 engine.js 의 restsOn 위에 있다.
+// 휴게소까지 새로 받으려면 build(true). 새로 받으면 rests.json 을 카카오맵과 맞춰 고친 내용(이름, 뺀 곳, 네 번째·다섯 번째 칸)이 모두 사라진다. 두 칸의 뜻은 engine.js 의 restsOn 위에 있다.
 async function build(fresh) {
-  const rests = fresh ? await getRests() : (await json('../data/rests.json')).map(([n, x, y, on]) => ({ n, p: [x, y], on }));
+  const rests = fresh ? await getRests() : (await json('../data/rests.json')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw }));
   const places = await getPlaces();
   if (!rests || !Object.keys(places).length) { state.step = '자료 없음'; return; }
   const out = { made: new Date().toISOString().slice(0, 10), origins: {}, starts: {}, places: {}, routes: {} };

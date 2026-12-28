@@ -417,7 +417,7 @@
     if (!j.routes || !j.routes.length || j.waypoints[0].distance > 3000) throw fail('가까운 도로를 찾지 못했어요. 도시를 골라 주세요.');
     if (!rests) {
       // 쉴 곳 목록이 없어도 길은 보여 준다
-      try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on]) => ({ n, p: [x, y], on })); } catch (e) { rests = null; }
+      try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw })); } catch (e) { rests = null; }
     }
     spot.routes[to] = j.routes.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests || []); delete a.debug; return a; });
   }

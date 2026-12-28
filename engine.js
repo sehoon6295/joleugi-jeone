@@ -75,16 +75,18 @@
   // 휴게소 한가운데를 지도 앱에 넘기면 뒤쪽 마을길로 안내하기도 한다. 그런 곳은 달리던 길에서 far m 안쪽으로 당겨 그 길에서 바로 들어가게 한다.
   const pull = (q, p, d, far) => { const w = Math.min(1, far / (d || 1)); return [q[0] + (p[0] - q[0]) * w, q[1] + (p[1] - q[1]) * w]; };
 
-  // 그때 고속도로를 달리는지. 나들목·분기점처럼 이름이 없는 곳은 앞뒤 길이 모두 고속도로일 때만 그렇다고 본다. (55번 도로 = 중앙고속도로 대구-부산)
-  function onHighway(route, sec) {
+  // 그때 고속도로를 달리는지(fast), 이름이 '로'나 '길'인 다른 길을 달리는지(local). 나들목·분기점처럼 이름이 없는 곳은 앞뒤 길이 모두 고속도로일 때만 고속도로로 본다. (55번 도로 = 중앙고속도로 대구-부산)
+  function roadAt(route, sec) {
     const names = route.legs[0].steps.map((s) => s.name || s.ref || ''), fast = (n) => /고속|^55번 도로/.test(n || '');
     let t = 0, i = 0;
     for (; i < names.length - 1; i++) { t += route.legs[0].steps[i].duration; if (t > sec) break; }
-    return names[i] ? fast(names[i]) : fast(names.slice(0, i).reverse().find(Boolean)) && fast(names.slice(i).find(Boolean));
+    if (!names[i]) return { fast: fast(names.slice(0, i).reverse().find(Boolean)) && fast(names.slice(i).find(Boolean)), local: false };
+    return { fast: fast(names[i]), local: !fast(names[i]) && /[로길]$/.test(names[i]) };
   }
 
   // 진행 방향 오른쪽에 있는 휴게소·졸음쉼터만 남긴다. 고속도로에서는 300m, 다른 길에서는 130m 안(더 먼 것은 옆 고속도로의 쉼터이기 쉽다).
   // rests.json 네 번째 칸(on) 1: 옆길에 붙지 않게 달리던 길 바로 위로 옮길 곳, 2: 국도변이라 고속도로에서 못 들어가는 곳, 3: 양쪽 방향에서 모두 들어가는 곳, 4: 한가운데 좌표로도 제대로 안내되는 곳
+  // 다섯 번째 칸(hw) 1: 고속도로에서만 들어가는 곳. 나란히 난 국도를 달릴 때는 뺀다.
   function restsOn(route, rests, minutes) {
     const g = route.geometry.coordinates, du = route.legs[0].annotation.duration, t = [0];
     for (const d of du) t.push(t[t.length - 1] + d);
@@ -97,8 +99,8 @@
         if (v.d < f.d) { f = v; at = i; }
       }
       if (f.d > 300) continue;
-      const sec = t[at] + (du[at] || 0) * f.w, min = Math.round(sec / 60), fast = onHighway(route, sec);
-      if (min < 5 || min > minutes - 5 || (fast ? r.on === 2 : f.d > 130)) continue;
+      const sec = t[at] + (du[at] || 0) * f.w, min = Math.round(sec / 60), { fast, local } = roadAt(route, sec);
+      if (min < 5 || min > minutes - 5 || (fast ? r.on === 2 : f.d > 130 || (local && r.hw))) continue;
       const long = dist(g[at], g[at + 1]) > 50, a = g[long ? at : Math.max(0, at - 2)], b = g[long ? at + 1 : Math.min(g.length - 1, at + 2)];
       const right = (b[0] - a[0]) * (r.p[1] - f.q[1]) - (b[1] - a[1]) * (r.p[0] - f.q[0]) < 0;
       (right || r.on === 3 ? found : dropped).push({ min, d: f.d, raw: r.n, name: cleanName(r.n), p: pull(f.q, r.p, f.d, r.on === 1 ? 2 : r.on > 2 ? f.d : 25) });
