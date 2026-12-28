@@ -35,9 +35,8 @@ button { cursor: pointer; }
 .field select { appearance: none; -webkit-appearance: none; padding-right: 28px; }
 .field:has(select)::after { content: ""; position: absolute; right: 14px; bottom: 21px; width: 7px; height: 7px; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
 .field option, .field optgroup { color: var(--ink); background: var(--panel); }
-#note { margin-top: 10px; font-size: 14px; color: var(--soft); }
-#note.bad, .warn { color: var(--warn); font-weight: 600; }
-.warn { margin-top: 10px; font-size: 14px; }
+#note, #sleepmsg { margin-top: 10px; font-size: 14px; color: var(--soft); }
+#note.bad, #sleepmsg.warn { color: var(--warn); font-weight: 600; }
 
 .road { margin-top: 36px; }
 #sum { margin-top: 10px; }

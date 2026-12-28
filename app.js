@@ -2,10 +2,16 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const REST = 15; // 한 번 쉬는 시간(분)
-  const SLEEP = [1, 1.3, 1.7]; // 잠이 모자랄수록 졸음이 빨리 쌓인다고 본 임시값
+  // 어젯밤 잠. 사고 운전자 6,845명 연구(Tefft 2018)에서 사고 책임이 있을 오즈비는 7~9시간에 견주어
+  // 6시간 1.3, 5시간 1.9, 4시간 2.9, 4시간 미만 15.1이었다. 10시간 이상은 1.3이지만 뚜렷한 차이가 아니어서 1로 둔다.
+  const ODDS = (h) => (h < 4 ? 15.1 : h < 5 ? 2.9 : h < 6 ? 1.9 : h < 7 ? 1.3 : 1);
+  // 같은 연구에서 3시간 넘게 이어 달린 운전자도 2.9였다. 그래서 모자란 잠을 "이미 달린 시간(분)"으로 바꾼다.
+  // 6시간 44분, 5시간 109분, 4시간 180분. 바꾸는 방법은 이 앱이 정한 것이다.
+  const awake = (h) => (180 * Math.log(ODDS(h))) / Math.log(2.9);
+  const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   const SWAY_MIN = 7, SWAY_BIG = 10, SWAY_TOP = 26, DROWSY = 0.75;
 
-  let data, said = null, route, sleep = 0, alt = 0, showAll = false;
+  let data, said = null, route, sleep = 7, alt = 0, showAll = false;
   const stops = new Set();
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
@@ -37,16 +43,16 @@
   }
   function drowsyLine(r, at = stops) {
     let last = 0, rested = 0;
-    const dep = depMin();
+    const dep = depMin(), short = (awake(sleep) / 150) * drowsyCut; // 모자란 잠은 쉬어도 없어지지 않는다
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
       const day = dayPart(dep + i + rested);
       if (at.has(i)) { last = i; rested += REST; }
-      const since = (i - last) * SLEEP[sleep];
+      const since = i - last;
       const dull = ((m / 100) * Math.min(1.25, since / 120)) / 1.25;
       // 굽은 길이라도 쉬지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
       const tired = Math.min(drowsyCut * 1.2, (since / 150) * drowsyCut);
-      return Math.min(1, day + Math.max(dull, tired));
+      return Math.min(1, short + day + Math.max(dull, tired));
     });
   }
   const drowsyCut = DROWSY / 1.25, bigCut = SWAY_BIG / SWAY_TOP;
@@ -151,11 +157,12 @@
     const nod = l.drive[m] >= drowsyCut, sway = l.side[m] >= bigCut;
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
     const next = [...h.drive, ...h.side].map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0];
-    const say = nap >= 0 ? (nap < 0.8 ? `${REST}분 쉬는 중이에요.` : '푹 쉬었어요. 다시 출발해요.')
+    const say = nap >= 0 ? (nap < 0.8 ? `${REST}분 쉬는 중이에요.` : sleep < TOO_LITTLE ? '아직 졸려요. 더 자야 해요.' : '푹 쉬었어요. 다시 출발해요.')
       : into ? `${into[1]}에 들어가고 있어요.`
       : !run && stops.has(m) ? `여기서 ${REST}분 쉬어 가요.`
       : nod && sway ? '졸리고 많이 흔들려요. 먼 곳을 보세요.'
       : sway ? '많이 흔들려요. 먼 곳을 보세요.'
+      : nod && sleep < TOO_LITTLE ? '잠이 모자라 계속 졸려요.'
       : nod ? `${late || '졸리기 쉬워요.'} 말을 걸어 주세요.`
       : l.side[m] > 0 ? '조금 흔들려요.'
       : next === undefined ? '도착할 때까지 편한 길이에요.' : `${dur(next - m)}은 편한 길이에요.`;
@@ -253,7 +260,7 @@
     const some = l.side.filter((v) => v > 0).length;
     const put = (id, strong, more) => { const b = document.createElement('b'), e = document.createElement('span'); b.textContent = strong; e.textContent = more; $(id).replaceChildren(b, ' ', e); };
     const when = (x) => [`${clock(x[0].a)}부터 조심`, `${x.length > 1 ? '모두 ' : ''}${dur(total(x))}`];
-    if (sleep === 2) put('sumdrive', '오늘은 운전하지 마세요', '잠이 너무 모자라요');
+    if (sleep < TOO_LITTLE) put('sumdrive', '오늘은 운전하지 마세요', '잠 부족');
     else put('sumdrive', ...(h.drive.length ? when(h.drive) : ['괜찮아요', stops.size ? '쉬어 가면 덜 졸려요' : '많이 졸리기 전에 도착해요']));
     put('sumside', ...(h.side.length ? when(h.side) : ['괜찮아요', some >= 5 ? `조금 굽은 길만 ${dur(some)}` : '크게 흔들리는 곳이 없어요']));
   }
@@ -261,6 +268,7 @@
   function beforeSway(h) { return h.side.length ? route.rests.map((r) => r[0]).filter((r) => r <= h.side[0].a).pop() : undefined; }
   // 졸음: 추천대로 쉬었다고 치고, 다음에 졸리기 시작하는 때를 찾아 그 앞 쉴 곳을 고른다.
   function beforeDrowsy() {
+    if (sleep < TOO_LITTLE) return []; // 쉬어 가는 것으로 풀 수 없으니 쉴 곳을 권하지 않는다
     const R = route.rests.map((r) => r[0]), out = [];
     for (;;) {
       const taken = new Set([...stops, ...out]); // 이미 고른 쉴 곳도 함께 셈한다
@@ -277,7 +285,7 @@
   // 추천한 곳에서 모두 쉬어도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
-    return n ? ` 다 쉬어도 졸리기 쉬운 구간이 ${dur(n)} 남으니, 출발 시각을 옮겨 보세요.` : '';
+    return n ? ` 다 쉬어도 졸리기 쉬운 구간이 ${dur(n)} 남으니, ${awake(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.` : '';
   }
   function drawRests(h) {
     const nap = beforeDrowsy(), sway = beforeSway(h), good = new Set([...nap, ...(sway === undefined ? [] : [sway])]), box = $('rests');
@@ -285,6 +293,7 @@
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
     const any = h.drive.length || h.side.length;
     $('restmsg').textContent = !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
+      : sleep < TOO_LITTLE ? '잠이 너무 모자라면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
       : (good.size || stops.size ? '고르면 15분 쉬는 것으로 계산해 졸음 선이 내려가요.' : any ? '조심할 구간 앞에 알맞은 쉴 곳이 없어요. 출발 전에 쉬고 가세요.' : '꼭 쉬지 않아도 되지만, 졸리면 바로 쉬세요.') + leftover(nap);
     $('pill').hidden = !h.side.length;
     box.innerHTML = '';
@@ -410,7 +419,12 @@
 
   function render() {
     const l = lines(), h = hard(l);
-    $('sleepmsg').hidden = sleep !== 2;
+    const early = Math.round(awake(sleep) / 5) * 5;
+    $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
+    $('sleepmsg').classList.toggle('warn', sleep < TOO_LITTLE);
+    $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
+      : sleep < 7 ? `${sleep}시간 잤다면 이미 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요. 이만큼은 쉬어 가도 남아요.`
+      : '10시간 이상은 7~9시간 잔 것과 같게 계산해요. 사고 연구에서 뚜렷한 차이가 없었어요.';
     drawSummary(l, h); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
   }
   function pickRoute(i) {
@@ -445,6 +459,7 @@
       return;
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
+    $('sleep').replaceChildren(...Array.from({ length: 13 }, (_, h) => new Option(h ? `${h}시간` : '못 잤어요', h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();

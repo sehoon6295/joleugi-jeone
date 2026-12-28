@@ -21,10 +21,10 @@
     <div class="field"><label for="from">어디서</label><select id="from"></select></div>
     <div class="field"><label for="to">어디로</label><select id="to"></select></div>
     <div class="field"><label for="dep">출발</label><input id="dep" type="time" required></div>
-    <div class="field"><label for="sleep">어젯밤 잠</label><select id="sleep"><option value="0">푹 잤어요</option><option value="1">모자라요</option><option value="2">거의 못 잤어요</option></select></div>
+    <div class="field"><label for="sleep">어젯밤 잠</label><select id="sleep"><option value="7">7시간</option></select></div>
   </form>
   <p id="note" aria-live="polite" hidden></p>
-  <p id="sleepmsg" class="warn" aria-live="polite" hidden>다른 사람이 운전하거나, 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.</p>
+  <p id="sleepmsg" aria-live="polite" hidden></p>
 
   <section class="road" aria-labelledby="say">
     <h2 id="say" aria-live="polite" aria-atomic="true">길을 불러오고 있어요.</h2>
@@ -69,6 +69,7 @@
     <p>여행지는 이번 주 AI 답 2편 이상이 추천한 곳입니다. 울릉도처럼 배를 타야 하는 섬과 "강원도"처럼 넓은 지역 이름은 뺐고, 바로 옆에 붙은 곳은 하나로 묶었습니다.</p>
     <p>길이 굽은 정도와 달린 시간으로 어림한 값입니다. 막힘, 급정거, 오르막은 들어 있지 않습니다. 선이 낮아도 졸리면 바로 가까운 쉼터에 세우세요.</p>
     <p>새벽과 오후 4시 무렵은 더 졸린 때로 보고 졸음 선을 높입니다. 근거: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2548939/">졸음 사고 679건을 살핀 연구</a>. 얼마나 높일지는 임시로 정한 값입니다.</p>
+    <p>어젯밤 잠은 <a href="https://doi.org/10.1093/sleep/zsy144">사고 운전자 6,845명을 살핀 연구</a>와 <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10082604/">연구 61편을 모은 논문</a>을 따릅니다. 7~9시간 잔 사람보다 사고 책임이 있을 가능성이 높은 만큼을 이미 달린 시간으로 바꿔 더하는데, 이 방법은 이 앱이 정한 것입니다.</p>
     <p>길 계산 <a href="https://project-osrm.org/">OSRM</a>, 지도 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 땅 높이 <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>(SRTM, ETOPO1). 가는 길 그림은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그린 것입니다. 도착지 그림은 땅 모양, 바다, 길, 건물 자리는 실제 자료를 따르고, 높낮이는 잘 보이게 키웠으며 건물과 나무, 바위의 생김새는 꾸민 것입니다.</p>
   </footer>
 </main>
