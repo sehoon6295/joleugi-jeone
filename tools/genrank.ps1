@@ -45,7 +45,7 @@ try {
   $dir = Join-Path $Cache $week
   [IO.Directory]::CreateDirectory($dir) | Out-Null
 
-  $found = @{}; $sum = @{}
+  $found = @{}; $sum = @{}; $together = [ordered]@{}
   $seen = New-Object 'Collections.Generic.Dictionary[string,int]'
   $words = [ordered]@{ total = 0; drowsy = 0; sick = 0; ship = 0 }
   foreach ($prop in $conf.questions.PSObject.Properties) {
@@ -73,6 +73,14 @@ try {
         $found[$p.Name] = [ordered]@{ slug = $slug; group = [string]$prop.Value; title = [string]$res.question.text; n = $n; total = $answers.Count }
       }
     }
+    # Which places each single answer recommended together.
+    $sets = New-Object Collections.ArrayList
+    foreach ($a in $answers) {
+      $slugs = @($a.entities | ForEach-Object { [string]$_.slug })
+      $ids = @($conf.places.PSObject.Properties | Where-Object { @($_.Value.e | Where-Object { $slugs -ccontains $_ }).Count } | ForEach-Object { $_.Name })
+      [void]$sets.Add($ids)
+    }
+    $together[$slug] = @{ title = [string]$res.question.text; total = $answers.Count; sets = $sets }
     $texts = @($answers | ForEach-Object { [string]$_.response_text })
     $words.total += $texts.Count
     $words.drowsy += @($texts | Where-Object { $_ -match $conf.drowsy }).Count
@@ -90,15 +98,25 @@ try {
   }
   if (-not $places.Count) { throw 'No recommended places matched.' }
 
+  $questions = [ordered]@{}
+  foreach ($slug in $together.Keys) {
+    $keep = New-Object Collections.ArrayList
+    foreach ($ids in $together[$slug].sets) {
+      $some = @($ids | Where-Object { $places.Contains($_) })
+      if ($some.Count -ge 2) { [void]$keep.Add($some) }
+    }
+    if ($keep.Count) { $questions[$slug] = [ordered]@{ title = $together[$slug].title; total = $together[$slug].total; together = $keep } }
+  }
+
   $known = @($conf.places.PSObject.Properties | ForEach-Object { $_.Value.e }) + @($conf.skip.PSObject.Properties | ForEach-Object { $_.Value })
   $new = @($seen.Keys | Where-Object { $seen[$_] -ge 2 -and $known -cnotcontains $_ } | Sort-Object)
   if ($new.Count) { Write-Output "new names, not in places.json yet: $($new -join ', ')" }
   $gone = @($conf.places.PSObject.Properties | Where-Object { -not $places.Contains($_.Name) } | ForEach-Object { $_.Name })
   if ($gone.Count) { Write-Output "not recommended this week: $($gone -join ', ')" }
 
-  $data = [ordered]@{ week = $week; by = 'api'; words = $words; places = $places }
+  $data = [ordered]@{ week = $week; by = 'api'; words = $words; places = $places; questions = $questions }
   $tmp = $Out + '.tmp'
-  [IO.File]::WriteAllText($tmp, ($data | ConvertTo-Json -Depth 5), $utf8)
+  [IO.File]::WriteAllText($tmp, ($data | ConvertTo-Json -Depth 6 -Compress), $utf8)
   Move-Item -LiteralPath $tmp -Destination $Out -Force
   Write-Output "saved week $week, $($places.Count) places, $($words.total) answers"
 } catch {

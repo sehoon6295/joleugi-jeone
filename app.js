@@ -356,6 +356,59 @@
     $('altmsg').textContent = alt === 0 ? `크게 흔들리는 시간이 ${dur(a)}에서 ${b ? `${dur(b)}으로 줄고` : '없어지고'}, ${time}.` : `빠른 길은 ${time}. 크게 흔들리는 시간은 ${b ? dur(b) : '없음'}.`;
     $('altbtn').textContent = alt === 0 ? '이 길로 보기' : '빠른 길로 돌아가기';
   }
+  // ---- 함께 추천된 곳 중 길이 더 편한 한 곳 ----
+  // 한 답 안에 함께 나온 횟수를 질문별로 세고, 가장 많이 함께 나온 질문을 남긴다.
+  function mates(id) {
+    const out = {};
+    for (const [slug, q] of Object.entries((said && said.questions) || {})) {
+      const n = {};
+      for (const set of q.together) if (set.includes(id)) for (const p of set) if (p !== id) n[p] = (n[p] || 0) + 1;
+      for (const p in n) if (!out[p] || n[p] > out[p].n) out[p] = { id: p, n: n[p], slug, q };
+    }
+    return Object.values(out).filter((m) => m.n >= 2 && said.places[m.id]).sort((a, b) => b.n - a.n);
+  }
+  const NONE = new Set();
+  const strain = (r) => ({ drive: total(long(drowsyLine(r, NONE), drowsyCut, 5)), side: total(long(swayLine(r), bigCut, 3)) });
+  // 조심할 시간이 모두 합쳐 절반 이하로 줄고, 졸음과 멀미 어느 쪽도 5분 넘게 늘지 않는 곳. 함께 나온 횟수가 같으면 가는 시간이 비슷한 곳을 먼저 권한다.
+  function easier(id) {
+    if (noGo()) return null;
+    const me = strain(route), sum = me.drive + me.side;
+    return mates(id).map((m) => ({ ...m, r: (routesOf(m.id) || [])[0] })).filter((m) => {
+      if (!m.r || m.r.min > route.min + 20) return false;
+      m.s = strain(m.r);
+      const left = m.s.drive + m.s.side;
+      return m.s.drive <= me.drive + 5 && m.s.side <= me.side + 5 && left <= sum / 2 && sum - left >= 15;
+    }).sort((a, b) => b.n - a.n || Math.abs(a.r.min - route.min) - Math.abs(b.r.min - route.min))[0] || null;
+  }
+  let cameFrom = null; // 권한 곳으로 옮겨 왔을 때 원래 보던 곳
+  function drawMate() {
+    const id = $('to').value, box = $('mate'), name = (p) => data.places[p].name, less = (k, a, b) => (!a && !b ? '' : a === b ? `${k} ${dur(a)} 그대로` : `${k} ${a ? dur(a) : '없음'} → ${b ? dur(b) : '없음'}`);
+    const old = cameFrom && (routesOf(cameFrom) || [])[0], m = old ? mates(cameFrom).find((x) => x.id === id) : easier(id);
+    box.hidden = !m;
+    if (!m) return;
+    const a = strain(old || route), b = strain(old ? route : m.r), first = old ? cameFrom : id, other = old ? id : m.id;
+    $('mateh').textContent = old ? `${name(first)}${!noGo() && b.drive + b.side < a.drive + a.side ? '보다 편한 길이에요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
+    $('matemsg').replaceChildren(...(noGo() ? [] : [less('졸음', a.drive, b.drive), less('멀미', a.side, b.side), stops.size ? '쉬지 않고 갈 때예요' : '']).filter(Boolean).map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
+    $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
+    $('matelink').textContent = `GenRank.com, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주`;
+    $('matelink').href = `https://www.genrank.com/ko-kr/q/${m.slug}`;
+    $('matebtn').textContent = old ? '돌아가기' : '길 보기';
+    $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); };
+  }
+  // 내 위치에서 출발하면 미리 계산한 길이 없다. 더 가깝고 자주 함께 나온 세 곳까지만 천천히 물어본다.
+  async function askMates(id) {
+    const to = $('to').value, far = Engine.dist(here.at, data.places[to].at);
+    if (cameFrom || noGo() || Object.values(strain(route)).reduce((x, y) => x + y) < 15) return;
+    const list = mates(to).filter((m) => { const p = data.places[m.id], x = Engine.dist(here.at, p.at); return p.jeju === here.jeju && x > 3000 && x < far * 0.9; }).slice(0, 3);
+    for (const m of list) {
+      if (here.routes[m.id]) continue;
+      await new Promise((ok) => setTimeout(ok, 1200));
+      if (id !== job) return;
+      try { await routeHere(m.id); } catch (e) { break; }
+      if (id !== job) return;
+    }
+    drawMate();
+  }
   // 이번 주 AI 답을 센 값(data/genrank.json, tools/genrank.ps1이 만든다)
   function drawAI() {
     const id = $('to').value, s = said && said.places[id];
@@ -370,7 +423,8 @@
     const [y, m, d] = said.week.split('-').map(Number);
     $('aiweek').textContent = `${y}년 ${m}월 ${d}일 주 측정`;
   }
-  const current = () => ($('from').value === 'here' ? here.routes[$('to').value] : data.routes[`${$('from').value}-${$('to').value}`]) || [];
+  const routesOf = (p) => ($('from').value === 'here' ? here && here.routes[p] : data.routes[`${$('from').value}-${p}`]);
+  const current = () => routesOf($('to').value) || [];
 
   // ---- 내 위치에서 출발 ----
   let here = null, rests = null, job = 0, lastFrom = 'seoul';
@@ -426,10 +480,12 @@
       if (id !== job) return;
       busy(false);
       pickRoute(0);
+      askMates(id);
     } catch (e) {
       if (id !== job) return;
       busy(false);
       $('from').value = lastFrom;
+      cameFrom = null;
       fillTo();
       pickRoute(0);
       note(e.say || '길을 계산하지 못했어요. 도시를 골라 주세요.', true);
@@ -454,7 +510,7 @@
       : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요. 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
       : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 쉬어 가도 이만큼은 남아요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요. 쉬어 가도 남아요.`;
-    drawSummary(l, h); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
+    drawSummary(l, h); drawMate(); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
   }
   function pickRoute(i) {
     alt = i; route = current()[i]; stops.clear(); showAll = false;
@@ -493,8 +549,8 @@
     $('from').value = lastFrom;
     fillTo();
     if ($('to').querySelector('[value="jirisan"]')) $('to').value = 'jirisan';
-    $('from').onchange = () => choose(true);
-    $('to').onchange = () => choose(false);
+    $('from').onchange = () => { cameFrom = null; choose(true); };
+    $('to').onchange = () => { cameFrom = null; choose(false); };
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
       const [h, m] = $('wake').value.split(':').map(Number);
