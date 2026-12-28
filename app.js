@@ -519,12 +519,13 @@
     fillTo();
     const ask = new URLSearchParams(location.search);
     open(ask.get('to'), ask.get('from')) || open(document.documentElement.dataset.to) || open('jirisan');
-    document.querySelectorAll('#picks a[data-to]').forEach((a) => {
+    document.querySelectorAll('#fact a[data-to], #picks a[data-to]').forEach((a) => {
       a.onclick = (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         cameFrom = null;
         if (!open(a.dataset.to, a.dataset.from)) return;
+        if (!ownTime) $('dep').value = '10:00'; // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
         choose(false);
         $('trip').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         $('to').focus({ preventScroll: true });
@@ -532,6 +533,8 @@
     });
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
+    let ownTime = false;
+    for (const id of ['dep', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
       const [h, m] = $('wake').value.split(':').map(Number);

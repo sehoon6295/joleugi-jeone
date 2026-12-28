@@ -60,19 +60,31 @@ function makePages({ template, conf, said, data }) {
       <li><a href="${a.file}.html"><span><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></span></a></li>`).join('')}
     </ul>
   `;
-  // 첫 화면: 많이 추천된 곳과 가장 편한 곳이 다른 질문을 세어 보여 준다. 매주 새 답으로 다시 센다.
+  const known = asks.filter((a) => a.fact), other = known.filter((a) => a.fact.other), mostly = other.length * 2 > known.length;
+  const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
+  // 맨 위에 보여 줄 사실: 가장 많이 추천된 곳과 가장 편한 곳을 나란히 둔다. 첫 화면은 추천이 가장 많이 몰린 질문, 그중 차이가 가장 큰 것을 고른다.
+  const gap = (a) => a.fact.top.all - a.fact.best.all;
+  const factBox = (a, home) => (!a || !a.fact || !a.fact.other ? '' : `
+  <section id="fact">
+    <h2>${home ? (mostly ? '많이 추천된 곳이 가장 편한 곳은 아니에요' : '많이 추천된 곳보다 편한 곳이 있어요') : `가장 많이 추천된 ${esc(a.fact.top.name)}보다 ${esc(josa(a.fact.best.name, '이', '가'))} 편해요`}</h2>
+    <p>서울에서 오전 10시에 ${home ? `${esc(josa(a.label, '으로', '로'))} ` : ''}떠날 때, 졸음과 멀미를 조심할 시간입니다. ${home ? `질문 ${known.length}개 중 ${other.length}개가 이랬어요. <a href="#asks">모두 보기</a>` : '<a href="#picks">추천한 곳 모두 보기</a>'}</p>
+    <ul class="list">${row(a, a.fact.top)}${row(a, a.fact.best)}
+    </ul>
+    <p class="src">출처: ${source(a)}, ${week}</p>
+  </section>
+  `);
+  // 첫 화면 아래쪽: 질문마다 많이 추천된 곳과 가장 편한 곳을 견준다. 매주 새 답으로 다시 센다.
   const facts = () => {
-    const known = asks.filter((a) => a.fact), other = known.filter((a) => a.fact.other);
     // "변산 고사포 야영장"처럼 질문 이름과 겹치는 끝말은 뺀다
     const short = (name, label) => { const w = name.split(' '); return w.length > 1 && label.split(' ').includes(w[w.length - 1]) ? w.slice(0, -1).join(' ') : name; };
     const line = ({ fact: f, q, label }) => (!f ? `“${esc(q.title)}”` : f.other ? `${esc(short(f.top.name, label))} → ${esc(short(f.best.name, label))}` : f.top === f.best ? `많이 추천된 ${esc(josa(f.best.name, '이', '가'))} 가장 편해요` : `많이 추천된 ${esc(f.top.name)}도 편한 편이에요`);
     return `
-    <h3>${other.length * 2 > known.length ? '많이 추천된 곳이 가장 편한 곳은 아니에요' : '여행지별로 가는 길 보기'}</h3>${other.length ? `
+    <h3>${other.length ? '질문마다 견줘 봤어요' : '여행지별로 가는 길 보기'}</h3>${other.length ? `
     <p>서울에서 차로 갈 때, 질문 ${known.length}개 중 ${other.length}개는 AI가 가장 많이 추천한 곳보다 더 편한 곳이 따로 있었습니다. 시간은 졸음과 멀미를 조심할 시간입니다.</p>` : ''}
     <ul class="list">${asks.map((a) => `
-      <li><a href="q/${a.file}.html"><span><b>${esc(a.label)}</b><small>${line(a)}</small></span>${a.fact && a.fact.other ? `<span class="care">${dur(a.fact.top.all)} → ${a.fact.best.all ? dur(a.fact.best.all) : '없음'}</span>` : ''}</a></li>`).join('')}
+      <li><a href="q/${a.file}.html"><span><b>${esc(a.label)}</b><small>${line(a)}</small></span>${a.fact && a.fact.other ? `<span class="care">${dur(a.fact.top.all)} → ${a.fact.best.all ? dur(a.fact.best.all) : '없음'}</span>` : ''}</a><p class="src">${source(a)}</p></li>`).join('')}
     </ul>
-    <p class="src">오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr">GenRank.com</a>, ${week}</p>
+    <p class="src">오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다. 추천한 답 수는 질문마다 적은 GenRank.com 페이지에서 볼 수 있습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
@@ -96,11 +108,15 @@ function makePages({ template, conf, said, data }) {
   // 자료를 읽기 전에도 어느 길인지 보이게 제목을 미리 적는다
   const say = (html, id, from) => html.replace(/(<h2 id="say"[^>]*>)[^<]*/, (_, a) => `${a}${esc(`${data.origins[from]}에서 ${data.places[id].name}까지 ${dur(data.routes[`${from}-${id}`][0].min)}`)}`);
 
+  // 스크립트가 돌기 전에도 AI 답 옆 링크가 그 질문으로 가게 한다
+  const link = (html, slug) => html.replace(/(<a id="(?:mate|ai)link" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`);
+
   const out = {};
   let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸리고 어디서 멀미할까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간과 멀미하기 쉬운 구간을 출발 전에 봅니다.', '', 'home');
+  home = put(home, 'fact', factBox([...other].sort((a, b) => b.fact.top.n / b.q.total - a.fact.top.n / a.q.total || gap(b) - gap(a))[0], true));
   home = put(home, 'asks', facts());
   const start = startOf({ said, data });
-  home = say(home, start, 'seoul').replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
+  home = link(say(home, start, 'seoul'), said.places[start].slug).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
@@ -114,13 +130,14 @@ function makePages({ template, conf, said, data }) {
     <h1>${esc(title)}</h1>
     <p>AI가 추천한 곳까지, 어디서 졸리고 어디서 멀미할지 미리 봅니다.</p>
   `);
+    h = link(put(h, 'fact', factBox(a)), a.slug);
     h = put(h, 'picks', `
   <section id="picks">
     <h3>AI가 추천한 ${esc(a.label)}, 편한 길부터</h3>
-    <p>${lead(a)} 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때로 계산했습니다.${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
+    <p>${a.fact && a.fact.other ? '' : `${lead(a)} `}오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때로 계산했습니다.${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s)).join('')}
     </ul>
-    <p class="src">시간은 조심할 구간의 길이입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>, ${week}</p>
+    <p class="src">시간은 조심할 구간의 길이입니다. 추천한 답 수는 ${source(a)}, ${week}</p>
   </section>
   `);
     h = put(h, 'asks', askList(a));
