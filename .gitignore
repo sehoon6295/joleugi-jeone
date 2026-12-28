@@ -1,0 +1,8 @@
+# 키와 개인 설정은 올리지 않는다
+.env
+.env.*
+*.key
+*.local
+.claude/
+Thumbs.db
+desktop.ini

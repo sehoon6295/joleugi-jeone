@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>길 자료 만들기</title>
+<body><pre id="log">준비</pre>
+<script src="../engine.js"></script>
+<script>
+// 출발지·여행지마다 길을 받아 계산하고 data/routes.json 으로 저장한다. (로컬에서만 씀)
+const ORIGINS = { seoul: ['서울', [126.978, 37.5665]], busan: ['부산', [129.075, 35.18]], daejeon: ['대전', [127.3845, 36.3504]], gwangju: ['광주', [126.8526, 35.1595]], jeju: ['제주공항', [126.493, 33.507]] };
+// [이름, 대략 좌표, 확인용 검색어, 섬(제주) 여부]
+const PLACES = {
+  naejangsan: ['내장산', [126.917, 35.492], '내장산국립공원 탐방안내소'],
+  seoraksan: ['설악산', [128.4886, 38.1736], '설악산 소공원'],
+  juwangsan: ['주왕산', [129.1403, 36.3933], '주왕산국립공원 상의주차장'],
+  jirisan: ['지리산', [127.511, 35.306], '성삼재휴게소'],
+  taebaeksan: ['태백산', [128.949, 37.117], '태백산국립공원 당골광장'],
+  deogyusan: ['덕유산', [127.737, 35.8905], '무주덕유산리조트'],
+  gyeongpo: ['강릉 경포', [128.9087, 37.8055], '경포해수욕장'],
+  sokcho: ['속초해수욕장', [128.603, 38.1905], '속초해수욕장'],
+  haeundae: ['부산 해운대', [129.1604, 35.1587], '해운대해수욕장'],
+  taean: ['태안 몽산포', [126.287, 36.671], '몽산포해수욕장'],
+  byeonsan: ['변산 고사포', [126.51, 35.66], '고사포해수욕장'],
+  gyeongju: ['경주', [129.212, 35.838], '경주 대릉원'],
+  jeonju: ['전주', [127.152, 35.815], '전주한옥마을'],
+  tongyeong: ['통영', [128.428, 34.846], '통영항여객선터미널'],
+  jaeundo: ['신안 자은도', [126.04, 34.89], '자은면'],
+  seongsan: ['성산일출봉', [126.94, 33.458], '성산일출봉', 1],
+  hallasan: ['한라산 영실', [126.496, 33.3475], '영실탐방안내소', 1],
+  seogwipo: ['서귀포', [126.56, 33.25], '서귀포시청', 1],
+  hyeopjae: ['협재해수욕장', [126.2397, 33.394], '협재해수욕장', 1],
+};
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function json(url, opt) {
+  for (let i = 0; i < 3; i++) {
+    try { const r = await fetch(url, opt); if (r.ok) return await r.json(); log('HTTP ' + r.status); } catch (e) { log('오류 ' + e.message); }
+    await wait(3000);
+  }
+  return null;
+}
+window.state = { step: '시작', checks: [], out: null };
+async function geocode() {
+  for (const [id, p] of Object.entries(PLACES)) {
+    const j = await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(p[2]));
+    if (j && j[0]) { const q = [+j[0].lon, +j[0].lat]; state.checks.push([p[0], Math.round(Engine.dist(p[1], q) / 100) / 10, q.map((x) => x.toFixed(4)).join(','), j[0].display_name.slice(0, 30)]); }
+    else state.checks.push([p[0], '못 찾음']);
+    await wait(1200);
+  }
+}
+const save = (name, body) => fetch('/__save/' + name, { method: 'POST', headers: { 'X-Local-Save': '1' }, body: JSON.stringify(body) });
+// 전국 휴게소·졸음쉼터 [이름, 경도, 위도]. 앱이 내 위치에서 길을 계산할 때 쓴다.
+async function getRests() {
+  state.step = '휴게소';
+  const o = await json('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent('[out:json][timeout:60];nwr(33,125.8,38.7,129.7)[highway~"^(services|rest_area)$"];out center tags;') });
+  if (!o) { state.step = '휴게소 실패'; return null; }
+  const rests = o.elements.filter((e) => e.tags.name && /휴게소|쉼터|만남의\s?광장/.test(e.tags.name)).map((e) => ({ n: e.tags.name, p: e.center ? [e.center.lon, e.center.lat] : [e.lon, e.lat] }));
+  state.rests = rests.length;
+  const r = await save('rests.json', rests.map((x) => [x.n, +x.p[0].toFixed(5), +x.p[1].toFixed(5)]));
+  state.step = r.ok ? '휴게소 저장됨' : '휴게소 저장 실패 ' + r.status;
+  return rests;
+}
+async function build() {
+  const rests = await getRests();
+  if (!rests) return;
+  const out = { made: new Date().toISOString().slice(0, 10), origins: {}, places: {}, routes: {} };
+  state.debug = {};
+  for (const [k, v] of Object.entries(ORIGINS)) out.origins[k] = v[0];
+  for (const [k, v] of Object.entries(PLACES)) out.places[k] = { name: v[0], at: v[1], jeju: v[3] ? 1 : 0 };
+  for (const [ok, ov] of Object.entries(ORIGINS)) for (const [pk, pv] of Object.entries(PLACES)) {
+    if ((ok === 'jeju') !== !!pv[3]) continue;
+    if (Engine.dist(ov[1], pv[1]) < 25000 && ok !== 'jeju') continue;
+    state.step = ok + '-' + pk;
+    const j = await json(Engine.osrmUrl(ov[1], pv[1]));
+    await wait(1200);
+    if (!j || !j.routes) { log('실패 ' + state.step); continue; }
+    out.routes[ok + '-' + pk] = j.routes.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests); if (ok === 'seoul') (state.debug[pk] = state.debug[pk] || []).push(a.debug); delete a.debug; return a; });
+    state.snap = Math.max(state.snap || 0, ...j.waypoints.map((w) => w.distance));
+    log(state.step + ' ' + out.routes[ok + '-' + pk].map((r) => r.min + '분').join(', '));
+  }
+  state.out = out;
+  const r = await save('routes.json', out);
+  state.step = r.ok ? '끝' : '저장 실패 ' + r.status;
+  log(state.step);
+}
+</script></body></html>
