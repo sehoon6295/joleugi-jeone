@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
 GenRank는 일요일에 답을 새로 잽니다. `.github/workflows/weekly.yml`이 월요일과 수요일 오전 9시 17분(한국 시각)에 답을 받고 질문별 페이지와 공유 그림까지 다시 만들어 올립니다. 깃허브가 붐비면 늦어질 수 있습니다. 달라진 것이 없으면 올리지 않고, 실패하면 지난주 자료가 그대로 남습니다.
 
 - 저장소의 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`가 있어야 합니다.
-- 바로 돌려 보려면 Actions > weekly > Run workflow를 누릅니다. edraw를 켜면 달라진 것이 없어도 공유 그림을 다시 그립니다.
+- 바로 돌려 보려면 Actions > weekly > Run workflow를 누릅니다. `redraw`를 켜면 달라진 것이 없어도 공유 그림을 다시 그립니다.
 - 목록에 없는 새 이름을 답 2편 이상이 추천하면 실행 기록에 경고로 남깁니다.
 
 ### 질문별 페이지 다시 만들기
