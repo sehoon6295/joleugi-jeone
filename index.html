@@ -35,9 +35,9 @@
     <div id="stage" class="wait">
       <canvas id="view3d" aria-hidden="true"></canvas>
       <div class="lid top"></div><div class="lid low"></div>
-      <span class="tag" id="tagfrom"></span><span class="tag end" id="tagto"></span>
+      <span class="tag" id="tagfrom"></span><span class="tag end" id="tagto"></span><span class="tag top" id="tagp1"></span><span class="tag top" id="tagp2"></span>
       <div class="now"><div><b id="where"></b><p id="here"></p></div><button type="button" id="herebtn" class="off" disabled>여기서 쉬기</button></div>
-      <div class="views" role="group" aria-label="보는 방법"><button type="button" id="v-ride" aria-pressed="true">달리는 길</button><button type="button" id="v-map" aria-pressed="false" disabled>지도</button></div>
+      <div class="views" role="group" aria-label="보는 방법"><button type="button" id="v-ride" aria-pressed="true">가는 길</button><button type="button" id="v-map" aria-pressed="false" disabled>지도</button><button type="button" id="v-end" aria-pressed="false" disabled>도착지</button></div>
       <button type="button" id="play">달려 보기</button>
     </div>
     <label class="hide" for="pos">길 위의 위치</label>
@@ -69,7 +69,7 @@
     <p>여행지는 이번 주 AI 답 2편 이상이 추천한 곳입니다. 울릉도처럼 배를 타야 하는 섬과 "강원도"처럼 넓은 지역 이름은 뺐고, 바로 옆에 붙은 곳은 하나로 묶었습니다.</p>
     <p>길이 굽은 정도와 달린 시간으로 어림한 값입니다. 막힘, 급정거, 오르막은 들어 있지 않습니다. 선이 낮아도 졸리면 바로 가까운 쉼터에 세우세요.</p>
     <p>새벽과 오후 4시 무렵은 더 졸린 때로 보고 졸음 선을 높입니다. 근거: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2548939/">졸음 사고 679건을 살핀 연구</a>. 얼마나 높일지는 임시로 정한 값입니다.</p>
-    <p>길 계산 <a href="https://project-osrm.org/">OSRM</a>, 지도 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 땅 높이 <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>(SRTM, ETOPO1). 달리는 장면은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그린 그림입니다.</p>
+    <p>길 계산 <a href="https://project-osrm.org/">OSRM</a>, 지도 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 땅 높이 <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>(SRTM, ETOPO1). 가는 길 그림은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그린 것입니다. 도착지 그림은 땅 모양, 바다, 길, 건물 자리는 실제 자료를 따르고, 높낮이는 잘 보이게 키웠으며 건물과 나무의 생김새는 꾸민 것입니다.</p>
   </footer>
 </main>
 <script src="engine.js"></script>

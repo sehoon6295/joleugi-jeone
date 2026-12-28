@@ -1,4 +1,4 @@
-// 입체 장면 두 개. 'ride'는 자동차 뒤에서 본 길, 'map'은 실제 땅 높이로 만든 지도다.
+// 입체 장면 세 개. 'ride'는 자동차 뒤에서 본 길, 'map'은 실제 땅 높이로 만든 지도, 'end'는 도착지의 실제 땅 모양이다.
 // app.js가 길과 위치를 넘겨주면 그린다. 이 파일을 못 불러와도 그래프는 그대로 쓸 수 있다.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -157,6 +157,112 @@ function mapScene(relief) {
   };
 }
 
+// 지도에 적혀 있지 않은 모습: 기와집이 많은 곳, 색색 마을, 나무가 드문 분화구
+const LOOK = { jeonju: 'hanok', gyeongju: 'hanok', bulguksa: 'hanok', changdeok: 'hanok', gamcheon: 'color', seongsan: 'bare' };
+
+// ---- 도착지 장면: 실제 땅 높이와 지도(tools/spots.js가 만든다) ----
+function spotScene() {
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.5, 140), hold = new T.Group(), RAD = 10;
+  const sun = new T.DirectionalLight('#fff3dc', 2.4), hemi = new T.HemisphereLight('#ffffff', '#b9c4a8', 1.8);
+  sun.position.set(-9, 11, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 32 });
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+  scene.add(sun, hemi, hold);
+  const car = makeCar(); car.scale.setScalar(0.24); scene.add(car);
+  const pin = new T.Vector3(), glow = []; // glow: 밤에 불이 켜지는 재료
+  let az = 0, base = 0, peaks = [], ready = false, job = 0, low0 = 0.6;
+  const cut = (m) => {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisc = position.xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;').replace('void main() {', `void main() {\nif (dot(vDisc, vDisc) > ${(RAD * RAD).toFixed(1)}) discard;`);
+    };
+    return m;
+  };
+  async function load(j) {
+    const id = ++job, img = new Image(); img.src = j.img; await img.decode();
+    if (id !== job) return false; // 그사이 다른 곳을 골랐다
+    ready = false; glow.length = 0;
+    hold.traverse((o) => { if (o.geometry) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    hold.clear();
+    const tex = new T.Texture(img); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
+    const N = j.n, V = N + 1, bin = atob(j.h), h = new Float32Array(V * V);
+    let lo = 1e9, hi = 0;
+    for (let i = 0; i < h.length; i++) { h[i] = (bin.charCodeAt(i * 2) + bin.charCodeAt(i * 2 + 1) * 256) / 4; lo = Math.min(lo, h[i]); hi = Math.max(hi, h[i]); }
+    // 낮은 땅은 높낮이가 보이도록 조금 더 키운다(1.5~2.4배)
+    const S = 20 / j.km, up = S * clamp(1.9 / (((hi - lo) / 1000) * S), 1.5, 2.4) / 1000;
+    const y = (c, r) => (h[clamp(r, 0, N) * V + clamp(c, 0, N)] - lo) * up;
+    const Y = (x, z) => { const c = ((x + 10) / 20) * N, r = ((z + 10) / 20) * N, i = Math.floor(c), k = Math.floor(r), u = c - i, w = r - k; return mix(mix(y(i, k), y(i + 1, k), u), mix(y(i, k + 1), y(i + 1, k + 1), u), w); };
+    const g = new T.PlaneGeometry(20, 20, N, N).rotateX(-Math.PI / 2), p = g.attributes.position, col = [];
+    for (let r = 0; r < V; r++) for (let c = 0; c < V; c++) {
+      p.setY(r * V + c, y(c, r));
+      // 가파른 곳은 바위처럼 조금 어둡게, 높은 곳은 밝게
+      const steep = clamp(Math.hypot(y(c + 1, r) - y(c - 1, r), y(c, r + 1) - y(c, r - 1)) / (40 / N) - 0.55, 0, 1), big = clamp((hi - lo - 150) / 350, 0, 1), t = (h[r * V + c] - lo) / Math.max(1, hi - lo);
+      // 산은 골짜기를 짙게, 봉우리를 밝게 칠해 높낮이가 보이게 한다
+      col.push((1 - steep * 0.14) * mix(1, mix(0.78, 1.42, t), big), (1 - steep * 0.2) * mix(1, mix(0.9, 1.14, t), big), (1 - steep * 0.1) * mix(1, mix(0.82, 1.3, t), big));
+    }
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const land = new T.Mesh(g, cut(new T.MeshLambertMaterial({ map: tex, vertexColors: true })));
+    land.receiveShadow = land.castShadow = true; hold.add(land);
+    // 판의 옆면
+    const sp = [], sc = [], si = [], M = 240, dry = C('#8c7f62'), dry2 = C('#6f644d'), wet = C('#6fb4c8'), wet2 = C('#5599b0');
+    for (let i = 0; i <= M; i++) {
+      const a = (i / M) * Math.PI * 2, x = Math.cos(a) * RAD, z = Math.sin(a) * RAD, q = Y(x, z), sea = lo === 0 && q < 0.004;
+      const k = sea ? wet : dry, l = sea ? wet2 : dry2;
+      sp.push(x, q, z, x, -0.8, z); sc.push(k.r, k.g, k.b, l.r, l.g, l.b);
+      if (i) { const n = i * 2; si.push(n - 2, n, n - 1, n - 1, n, n + 1); }
+    }
+    const rim = new T.BufferGeometry();
+    rim.setAttribute('position', new T.Float32BufferAttribute(sp, 3)); rim.setAttribute('color', new T.Float32BufferAttribute(sc, 3)); rim.setIndex(si); rim.computeVertexNormals();
+    hold.add(new T.Mesh(rim, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })));
+    // 건물과 나무
+    const X = (v) => v / 50 - 10, one = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Z = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+    const many = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, Math.max(1, n)); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, C('#fff')); hold.add(m); return m; };
+    const add = (m, x, yy, z, t, a, b, c, color) => { one.compose(P.set(x, yy, z), Q.setFromAxisAngle(UP, t), Z.set(a, b, c)); m.setMatrixAt(m.count, one); m.setColorAt(m.count++, color); };
+    const lit = flat('#ffffff', { emissive: '#ffcf7a', emissiveIntensity: 0 }); glow.push(lit);
+    const WALL = ['#fffaf0', '#f2e6d2', '#e7ebe6', '#f6ddc6', '#dfe6e8'].map(C), ROOF = ['#d8754f', '#5b7f96', '#c9904b', '#7a9a6a', '#b85f4a'].map(C), TILE = C('#4d565a'), WOOD = C('#e9dcc4'), PINE = ['#4f8a5b', '#5d9763', '#467c54', '#6fa552'].map(C), BARK = C('#efe2c4');
+    const body = many(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lit, j.homes.length), roof = many(new T.ConeGeometry(0.7072, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0), flat('#ffffff'), j.homes.length);
+    j.homes.forEach(([hx, hz, w, d, t, tall, old], i) => {
+      const x = X(hx), z = X(hz), least = 0.05, a = Math.max(least, (w / 1000) * S), c = Math.max(least, (d / 1000) * S), b = Math.max(0.04, (tall / 1000) * S * 1.25), yy = Y(x, z) - 0.02, turn = (-t * Math.PI) / 180, tile = old || (j.look === 'hanok' && tall < 9);
+      add(body, x, yy, z, turn, a, b + 0.02, c, tile ? WOOD : j.look === 'color' ? C(['#f4a7a0', '#f7d27c', '#9fd0c8', '#a9c8ea', '#fbf3e4', '#f0b98a'][i % 6]) : WALL[Math.floor(hash(i, 1) * 5)]);
+      if (tile || (tall < 9 && w < 26)) add(roof, x, yy + b + 0.02, z, turn, a * (tile ? 1.28 : 1.1), Math.min(a, c) * (tile ? 0.42 : 0.34), c * (tile ? 1.28 : 1.1), tile ? TILE : ROOF[Math.floor(hash(i, 2) * 5)]);
+    });
+    const tree = many(new T.ConeGeometry(0.1, 0.32, 6).translate(0, 0.16, 0), flat('#ffffff'), j.trees.length / 2);
+    for (let i = 0; i < j.trees.length; i += j.look === 'bare' ? 14 : 2) { const x = X(j.trees[i]), z = X(j.trees[i + 1]), s = 0.7 + hash(i, 4) * 0.7; add(tree, x, Y(x, z) - 0.01, z, 0, s, s, s, PINE[Math.floor(hash(i, 5) * 4)]); }
+    // 성벽
+    const seg = [];
+    for (const w of j.walls) for (let i = 2; i < w.length; i += 2) seg.push([X(w[i - 2]), X(w[i - 1]), X(w[i]), X(w[i + 1])]);
+    const wall = many(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), flat('#ffffff'), seg.length);
+    for (const [x0, z0, x1, z1] of seg) add(wall, (x0 + x1) / 2, Math.min(Y(x0, z0), Y(x1, z1)) - 0.02, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0) + 0.02, 0.13, 0.07, BARK);
+    let px = X(j.at[0]), pz = X(j.at[1]); const far = Math.hypot(px, pz); if (far > 9) { px *= 9 / far; pz *= 9 / far; }
+    // 입구 좌표가 물 위에 찍힌 곳은 가장 가까운 뭍으로 옮긴다
+    const onLand = (c, r) => [0, 1, -1].every((i) => h[clamp(r + i, 0, N) * V + clamp(c, 0, N)] >= 1.5 && h[clamp(r, 0, N) * V + clamp(c + i, 0, N)] >= 1.5), gc = Math.round(((px + 10) / 20) * N), gr = Math.round(((pz + 10) / 20) * N);
+    if (lo === 0 && !onLand(gc, gr)) {
+      let near = 1e9;
+      for (let r = 0; r < V; r++) for (let c = 0; c < V; c++) { const q = (c - gc) ** 2 + (r - gr) ** 2; if (q < near && onLand(c, r)) { near = q; px = (c / N) * 20 - 10; pz = (r / N) * 20 - 10; } }
+    }
+    pin.set(px, Y(px, pz) + 0.02, pz);
+    base = (j.az * Math.PI) / 180; az = 0; low0 = hi - lo > 350 ? 0.52 : 0.66;
+    sun.position.set(Math.sin(base - 1.75) * 12, 9, Math.cos(base - 1.75) * 12); // 옆에서 비춰 그늘이 지게 한다
+    car.position.copy(pin); car.rotation.y = base + 0.7;
+    peaks = j.peaks.filter((q) => /(봉|산|단|대|암|바위|오름|령|정상|\))$/.test(q[0])).slice(0, 2).map(([n, a, b, t]) => ({ text: t ? `${n} ${t.toLocaleString()}m` : n, p: new T.Vector3(X(a), Y(X(a), X(b)) + 0.05, X(b)) }));
+    ready = true;
+    return true;
+  }
+  const v = new T.Vector3(), eye = new T.Vector3(), aim = new T.Vector3(), ease = (t) => t * t * (3 - 2 * t);
+  return {
+    scene, cam, load, turn(d) { az += d; }, ready: () => ready, peaks: () => peaks, clear() { ready = false; },
+    // t는 0(자동차 가까이)에서 1(전체 모습)
+    place(w, h, sk, t, top, low) {
+      sun.intensity = sk.sun; hemi.intensity = sk.amb * 1.05; for (const m of glow) m.emissiveIntensity = sk.night * 0.26;
+      const k = ease(t), half = (cam.fov * Math.PI) / 360, room = (h - top - low) / h, d = mix(9, Math.max((RAD * 0.7) / (Math.tan(half) * room), (RAD * 0.98) / (Math.tan(half) * (w / h))), k), e = mix(0.34, low0, k), a = base + az + (1 - k) * 0.7;
+      aim.copy(pin).multiplyScalar(1 - k);
+      eye.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d).add(aim);
+      cam.aspect = w / h; cam.position.copy(eye); cam.lookAt(aim); cam.setViewOffset(w, h, 0, -(top - low) / 2, w, h);
+    },
+    spots(w, h) { return [pin, ...peaks.map((q) => q.p)].map((q) => { v.copy(q).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; }); },
+  };
+}
+
 // 건물 창문 무늬
 function windows() {
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -228,9 +334,14 @@ function rideScene(relief) {
     return m;
   };
   const NR = 110, S0 = -14, S1 = 190, NDASH = 26;
-  const road = strip(NR, '#4a544e', 0.05), shoulder = strip(NR, '#e9ead9', 0.04), left = strip(NR, '#f4f1e4', 0.07), right = strip(NR, '#f4f1e4', 0.07), dash = strip(NDASH * 2, '#f2c230', 0.07);
-  for (const m of [road, shoulder, left, right]) { const x = []; for (let i = 1; i < NR; i++) { const k = i * 2; x.push(k - 2, k - 1, k, k - 1, k + 1, k); } m.geometry.setIndex(x); }
-  { const x = []; for (let i = 0; i < NDASH; i++) { const k = i * 4; x.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } dash.geometry.setIndex(x); }
+  const road = strip(NR, '#4a544e', 0.05), shoulder = strip(NR, '#e9ead9', 0.04), left = strip(NR, '#f4f1e4', 0.07), right = strip(NR, '#f4f1e4', 0.07), dash = strip(NDASH * 2, '#f2c230', 0.07), laneL = strip(NDASH * 2, '#f4f1e4', 0.07), laneR = strip(NDASH * 2, '#f4f1e4', 0.07);
+  // 고속도로의 가운데 담과 난간, 산길 옆 비탈
+  const mid = strip(NR, '#d9d8cc', 0), midL = strip(NR, '#c6c5b8', 0), midR = strip(NR, '#c6c5b8', 0), railL = strip(NR, '#cfd4d2', 0), railR = strip(NR, '#cfd4d2', 0), bankS = strip(NR, '#9dbd76', 0), bankT = strip(NR, '#9dbd76', 0);
+  bankS.geometry.attributes.normal.array.forEach((_, i, a) => { a[i] = [0.75, 0.66, 0][i % 3]; });
+  for (const m of [road, shoulder, left, right, mid, midL, midR, railL, railR, bankS, bankT]) { const x = []; for (let i = 1; i < NR; i++) { const k = i * 2; x.push(k - 2, k - 1, k, k - 1, k + 1, k); } m.geometry.setIndex(x); }
+  { const x = []; for (let i = 0; i < NDASH; i++) { const k = i * 4; x.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } for (const m of [dash, laneL, laneR]) m.geometry.setIndex(x); }
+  // 다른 차. 거리로 자리를 정하므로 뒤로 끌어도 어긋나지 않는다.
+  const traffic = ['#6fa3c4', '#e9ece6', '#7d8a86', '#d8754f', '#e9ece6', '#5d7f9c', '#f4f1e4'].map((c) => { const o = makeCar(c); scene.add(o); return o; });
 
   // 길가의 나무와 집. 거리로 자리를 정하므로 앞뒤로 움직여도 같은 자리에 있다.
   const bank = (geo, mat, max) => { const m = new T.InstancedMesh(geo, mat, max); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, C('#fff')); scene.add(m); return m; };
@@ -247,7 +358,8 @@ function rideScene(relief) {
   const banks = [trunk, round, puff, pine, pine2, bush, tower, wall, roof];
   const GREEN = ['#7fb55c', '#93c36a', '#a9cf78', '#6fa552'].map(C), PINE = ['#4f8a5b', '#5d9763', '#467c54'].map(C), WALL = ['#fff7e6', '#f4e3c8', '#e9eee4'].map(C), ROOF = ['#d8754f', '#5b7f96', '#c9904b'].map(C), TOWER = ['#e8ece6', '#d6dfe2', '#f0e6d4', '#c8d4d8'].map(C), BARK = C('#8a6142');
   const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Z = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
-  const put = (b, x, z, turn, sx, sy, color) => { if (b.count >= MAX) return; M.compose(P.set(x, 0, z), Q.setFromAxisAngle(UP, turn), Z.set(sx, sy, sx)); b.setMatrixAt(b.count, M); b.setColorAt(b.count++, color); };
+  let lift = 0; // 비탈 위에 놓을 높이
+  const put = (b, x, z, turn, sx, sy, color) => { if (b.count >= MAX) return; M.compose(P.set(x, lift, z), Q.setFromAxisAngle(UP, turn), Z.set(sx, sy, sx)); b.setMatrixAt(b.count, M); b.setColorAt(b.count++, color); };
 
   // 표지판: 다음 휴게소·쉼터와 도착지 이름
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288;
@@ -302,7 +414,7 @@ function rideScene(relief) {
   // 굽은 길 모양. 흔들림이 클수록 좌우로 크게 휜다.
   const W1 = 34, W2 = 57;
   const f = (u) => Math.sin(u / W1) + 0.8 * Math.sin(u / W2 + 1.3), df = (u) => Math.cos(u / W1) / W1 + (0.8 * Math.cos(u / W2 + 1.3)) / W2, ddf = (u) => -Math.sin(u / W1) / W1 ** 2 - (0.8 * Math.sin(u / W2 + 1.3)) / W2 ** 2;
-  let r = null, land = [], shore = [], show = [], K = 3;
+  let r = null, land = [], shore = [], show = [], fast = [], steep = [], K = 3;
   function setRoute(next) {
     r = next; K = r.pace;
     // 쉴 곳이 촘촘하면 서로 겹치므로 솎는다. 고른 곳과 도착지는 늘 남긴다.
@@ -310,6 +422,9 @@ function rideScene(relief) {
     for (const s of r.signs) if (!show.includes(s) && show.every((o) => Math.abs(o.at - s.at) * K > (o.stop ? 100 : 70))) show.push(s);
     show.sort((a, b) => a.at - b.at);
     land = Array(r.min).fill(120); shore = Array(r.min).fill(0);
+    const blur = (a, w) => a.map((_, i) => { const l = a.slice(Math.max(0, i - w), i + w + 1); return l.reduce((x, y) => x + y, 0) / l.length; });
+    const slow = Math.max(1, Math.round(18 / K)); // 길 폭이 천천히 바뀌도록 앞뒤로 섞는 시간(분)
+    fast = blur(r.fast, slow); steep = Array(r.min).fill(0);
     if (!r.pts || !relief) return;
     // 1분마다 둘레 땅의 높이와, 길 옆 6km에 바다가 있는지 본다
     const raw = [], sh = [];
@@ -323,20 +438,48 @@ function rideScene(relief) {
       const wet = [-1, 1].map((s) => (relief.sample(...see(s, 6)) < 0 && relief.sample(...see(s, 11)) < 0 ? 1 : 0));
       sh.push(wet[1] - wet[0]);
     }
-    const blur = (a, w) => a.map((_, i) => { const l = a.slice(Math.max(0, i - w), i + w + 1); return l.reduce((x, y) => x + y, 0) / l.length; });
     land = blur(raw, 3); shore = blur(sh, 2);
+    // 산길: 둘레 땅이 높고 길이 굽은 곳
+    steep = blur(land.map((x, i) => (r.fast[i] ? 0 : clamp((x - 220) / 250, 0, 1) * clamp((r.side[i] - 0.12) / 0.25, 0, 1))), Math.max(1, Math.round(10 / K)));
   }
   return {
     scene, cam, setRoute,
     place(m, w, h, sk, calm) {
       const D = m * K, bend = Math.max(0.1, at(r.side, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
       const cx = (s) => bend * (f(D + s) - f(D) - df(D) * s), dx = (s) => bend * (df(D + s) - df(D));
+      // 앞쪽 s만큼 떨어진 곳이 고속도로인지(0~1), 산길인지(0~1), 길의 반폭
+      const hw = (s) => at(fast, (D + s) / K), mt = (s) => at(steep, (D + s) / K), half = (s) => 4 + hw(s) * 3.7 - mt(s) * 0.7;
+      const quad = (mesh, list, fn) => { const p = mesh.geometry.attributes.position; list.forEach((s, i) => { const t = dx(s), n = Math.hypot(1, t), x = cx(s), [a, ya, b, yb] = fn(s); p.setXYZ(i * 2, x + a / n, ya, -s + (a * t) / n); p.setXYZ(i * 2 + 1, x + b / n, yb, -s + (b * t) / n); }); p.needsUpdate = true; };
       const line = (mesh, list, a, b) => { const p = mesh.geometry.attributes.position; list.forEach((s, i) => { const t = dx(s), n = Math.hypot(1, t), x = cx(s); p.setXYZ(i * 2, x + a / n, mesh.userData.y, -s + (a * t) / n); p.setXYZ(i * 2 + 1, x + b / n, mesh.userData.y, -s + (b * t) / n); }); p.needsUpdate = true; };
       const S = Array.from({ length: NR }, (_, i) => S0 + (S1 - S0) * (i / (NR - 1)) ** 1.25);
-      line(road, S, -4, 4); line(shoulder, S, -4.9, 4.9); line(left, S, -3.75, -3.6); line(right, S, 3.6, 3.75);
+      const flatY = (mesh, fn) => quad(mesh, S, (s) => { const [a, b] = fn(s); return [a, mesh.userData.y, b, mesh.userData.y]; });
+      flatY(road, (s) => [-half(s), half(s)]); flatY(shoulder, (s) => { const w = half(s) + 0.9 - mt(s) * 0.5; return [-w, w]; });
+      flatY(left, (s) => [-half(s) + 0.25, -half(s) + 0.4]); flatY(right, (s) => [half(s) - 0.4, half(s) - 0.25]);
+      const busy = Math.max(...S.filter((_, i) => i % 6 === 0).map(hw)) > 0.05;
+      for (const o of [mid, midL, midR, laneL, laneR]) o.visible = busy;
+      if (busy) { const y = (s) => 0.05 + 0.75 * clamp(hw(s) * 2 - 1, 0, 1); const k = (s) => clamp(hw(s) * 4 - 2, 0, 1); quad(mid, S, (s) => [-0.22 * k(s), y(s), 0.22 * k(s), y(s)]); quad(midL, S, (s) => [-0.3 * k(s), 0.03, -0.22 * k(s), y(s)]); quad(midR, S, (s) => [0.3 * k(s), 0.03, 0.22 * k(s), y(s)]); }
+      // 난간. 쉴 곳으로 빠지는 데서는 끊는다.
+      const near0 = r.signs.find((q) => q.stop && Math.abs(q.at * K - D) < 200), gap = (s) => show.some((q) => q.kind !== 'end' && s > q.at * K - D - 32 && s < q.at * K - D + 32);
+      const fence = (s, sd) => { const k = clamp(Math.max(hw(s), sd > 0 ? mt(s) * 1.4 : 0) * 2 - 0.7, 0, 1) * (sd > 0 && gap(s) ? 0 : 1), a = sd * (half(s) + 0.75); return [a, 0.42 * k, a, 0.8 * k]; };
+      quad(railL, S, (s) => fence(s, -1)); quad(railR, S, (s) => fence(s, 1));
+      // 산길 왼쪽 비탈. 바다 쪽이면 그리지 않는다.
+      const cliff = (s) => (coast < -0.1 ? 0 : mt(s) * (6 + 3 * Math.sin((D + s) / 9) + 2 * Math.sin((D + s) / 23)));
+      quad(bankS, S, (s) => { const a = -half(s) - 1.6; return [a, 0, a - 9, cliff(s)]; }); quad(bankT, S, (s) => { const a = -half(s) - 10.6; return [a, cliff(s), a - 60, cliff(s) * 1.5]; });
+      bankS.visible = bankT.visible = Math.max(...S.filter((_, i) => i % 6 === 0).map(cliff)) > 0.3;
+      const rise = (s, off) => { const e = off - half(s) - 1.6; return e <= 0 ? 0 : e < 9 ? (cliff(s) * e) / 9 : cliff(s) * (1 + (e - 9) / 120); };
       const first = Math.floor((D - 12) / 7), ds = [];
       for (let i = 0; i < NDASH; i++) { const s = (first + i) * 7 - D; ds.push(s, s + 3.4); }
-      line(dash, ds, -0.1, 0.1);
+      quad(dash, ds, (s) => { const k = hw(s) > 0.5 ? 0 : 0.1; return [-k, 0.07, k, 0.07]; });
+      if (busy) for (const [mesh, sd] of [[laneL, -1], [laneR, 1]]) quad(mesh, ds, (s) => { const k = hw(s) > 0.5 ? 0.09 : 0, c = sd * (half(s) / 2 + 0.12); return [c - k, 0.07, c + k, 0.07]; });
+      // 다른 차: 고속도로에서는 여러 대, 보통 길에서는 맞은편에 가끔, 산길에는 없다
+      traffic.forEach((o, i) => {
+        const on = i < 4, wrap = (v, n) => ((v % n) + n) % n, s = on ? wrap(i * 53 + hash(i, 8) * 20 - D * 2.1, 212) - 20 : wrap(i * 71 - D * 0.45, 213) - 25, H = hw(s);
+        const stopNear = near0 && Math.abs(near0.at * K - D) < 60;
+        o.visible = s < 175 && (H > 0.85 || (on && i === 0 && H < 0.05 && mt(s) < 0.1)) && !(!on && stopNear);
+        if (!o.visible) return;
+        const lane = on ? (H > 0.85 ? (i % 2 ? -5.8 : -2.2) : -2) : 5.8, t = dx(s), n = Math.hypot(1, t);
+        o.position.set(cx(s) + lane / n, 0, -s + (lane * t) / n); o.rotation.y = -Math.atan(t) + (on ? Math.PI : 0);
+      });
       // 길가
       for (const b of banks) b.count = 0;
       const from = Math.floor((D - 10) / 4), to = Math.ceil((D + 150) / 4);
@@ -345,9 +488,10 @@ function rideScene(relief) {
       const next = seen.reduce((a, s) => (a && s.stop && Math.abs(s.at * K - D) < Math.abs(a.at * K - D) ? s : a), seen[0]), ns = next ? next.at * K - D : -999;
       const rest = next && next.kind !== 'end', ss = rest ? ns - 34 : ns; // 표지판은 옆길보다 먼저 나온다
       for (let i = from; i <= to; i++) for (const sd of [-1, 1]) for (const row of [0, 1]) {
-        const k = i * 4 + (sd + 1) + row, a = hash(k, 1), b = hash(k, 2), c = hash(k, 3), s = i * 4 - D + b * 2, off = row ? 17 + c * 26 : 7.5 + c * 7;
-        if (coast * sd > 0.25 && off > 11) continue;
-        if (sd > 0 && ((s > ss - 16 && s < ss + 3 && off < 17) || (rest && s > ns - 32 && s < ns + 31 && off < (s > ns - 15 && s < ns + 17 ? 34 : 15)))) continue; // 표지판과 쉴 곳 앞은 비운다
+        const k = i * 4 + (sd + 1) + row, a = hash(k, 1), b = hash(k, 2), c = hash(k, 3), s = i * 4 - D + b * 2, more = half(s) - 4, off = (row ? 17 + c * 26 : 7.5 + c * 7) + more;
+        lift = 0;
+        if (coast * sd > 0.25 && off > 11 + more) continue;
+        if (sd > 0 && ((s > ss - 16 && s < ss + 3 && off < 17 + more) || (rest && s > ns - 32 && s < ns + 31 && off < (s > ns - 15 && s < ns + 17 ? 34 : 15)))) continue; // 표지판과 쉴 곳 앞은 비운다
         const x = cx(s) + sd * off, z = -s, turn = b * 6.28, size = 0.85 + b * 0.6;
         // 도시에서 떠날 때는 처음 얼마 동안 건물이 늘어선다
         if (r.city && i * 4 < 90) {
@@ -355,7 +499,8 @@ function rideScene(relief) {
           else if (i % 3 === 0) { const g = GREEN[Math.floor(c * 4)], X2 = cx(s) + sd * 7.5; put(trunk, X2, z, turn, 0.8, 0.8, BARK); put(round, X2, z, turn, 0.8, 0.8, g); }
           continue;
         }
-        const p = 0.3 + high * 0.55;
+        if (sd < 0) lift = rise(s, off);
+        const p = 0.3 + high * 0.55 + mt(s) * 0.15;
         if (a < p) {
           put(trunk, x, z, turn, size, size, BARK);
           if (b < 0.15 + high * 0.8) { const g = PINE[Math.floor(c * 3)]; put(pine, x, z, turn, size, size, g); put(pine2, x, z, turn, size, size, g); }
@@ -375,12 +520,12 @@ function rideScene(relief) {
         p.needsUpdate = true;
       }
       sign.visible = !!next && ss > -7;
-      if (next) { paint(next); sign.position.set(cx(ss) + 9, 0, -ss); sign.rotation.y = -Math.atan(dx(ss)) - 0.14; }
+      if (next) { paint(next); sign.position.set(cx(ss) + 5 + half(ss), 0, -ss); sign.rotation.y = -Math.atan(dx(ss)) - 0.14; }
       // 바다
       sea.visible = Math.abs(coast) > 0.05;
       sea.position.x = Math.sign(coast) * (mix(150, 19, clamp(Math.abs(coast) * 1.4, 0, 1)) + 200); sea.position.z = -200;
       // 빛
-      fog.color.copy(sk.low); sun.intensity = sk.sun; hemi.intensity = sk.amb; ground.material.color.copy(sk.ground).lerp(C('#9fbf86'), high * 0.35 * (1 - sk.night)); beam.intensity = sk.night * 90;
+      fog.color.copy(sk.low); sun.intensity = sk.sun; hemi.intensity = sk.amb; ground.material.color.copy(sk.ground).lerp(C('#9fbf86'), high * 0.35 * (1 - sk.night)); bankS.material.color.copy(ground.material.color).lerp(C('#8f9a72'), 0.35 * (1 - sk.night)); bankT.material.color.copy(ground.material.color); beam.intensity = sk.night * 90;
       const hill = C('#8fb09a').lerp(C('#1f2e46'), sk.night);
       for (const g of ridges) { g.scale.y = g.userData.tall * (0.35 + high * 1.5); g.position.x = -bend * df(D) * 130 * (1 - g.userData.fade * 0.6); g.material.color.copy(hill).lerp(sk.low, g.userData.fade); }
       cloud.opacity = mix(0.9, 0.12, sk.night);
@@ -389,7 +534,8 @@ function rideScene(relief) {
       const pull = calm ? 0 : clamp(bend * ddf(D) * 60, -1, 1);
       // 쉬기로 고른 곳이면 옆길로 빠진다
       const out = rest && next.stop ? aside(-ns) : 0, yaw = rest && next.stop ? (aside(-ns + 0.5) - aside(-ns - 0.5)) : 0;
-      car.position.set(1.8 + out, 0, 0); car.rotation.set(0, -bend * ddf(D) * 5 - Math.atan(yaw), -pull * 0.07);
+      const own = mix(1.8, 2.3, hw(0)) - mt(0) * 0.15; lift = 0;
+      car.position.set(own + out, 0, 0); car.rotation.set(0, -bend * ddf(D) * 5 - Math.atan(yaw), -pull * 0.07);
       cam.aspect = w / h; cam.fov = w < h * 1.15 ? 52 : 40; cam.setViewOffset(w, h, 0, h * 0.075, w, h);
       cam.position.set(0.9 - pull * 1.1 + out * 0.8, 5.2 + out * 0.08, 14.5);
       cam.lookAt(1.2 + out * 0.95 + bend * (f(D + 24) - f(D) - df(D) * 24) * 0.35, 1.6, -14);
@@ -406,11 +552,11 @@ export async function createStage(box, canvas, tags) {
   three.autoClear = false;
   let relief = null;
   try { const r = await fetch('data/relief.json'); if (r.ok) relief = new Relief(await r.json()); } catch (e) { /* 높이 자료가 없으면 지도 없이 달리는 장면만 보여 준다 */ }
-  const ride = rideScene(relief), map = relief ? mapScene(relief) : null;
+  const ride = rideScene(relief), map = relief ? mapScene(relief) : null, end = spotScene();
   // 하늘은 장면 뒤에 직접 칠한다
   const air = document.createElement('canvas'); air.width = 2; air.height = 256;
   const airTex = new T.CanvasTexture(air); airTex.colorSpace = T.SRGBColorSpace;
-  ride.scene.background = airTex; if (map) map.scene.background = airTex;
+  ride.scene.background = airTex; end.scene.background = airTex; if (map) map.scene.background = airTex;
   let airKey = '';
   function paintSky(top, low, stop) {
     if (airKey === top + low + stop) return;
@@ -420,12 +566,12 @@ export async function createStage(box, canvas, tags) {
     airTex.needsUpdate = true;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let mode = 'ride', route = null, m = 0, hour = 12, w = 0, h = 0, wait = 0, stale = false;
+  let mode = 'ride', route = null, m = 0, hour = 12, w = 0, h = 0, wait = 0, stale = false, near = 1, spotId = null, born = 0;
   function draw() {
     wait = 0;
     if (!route || !w) return;
     const sk = sky(hour), css = (c) => `#${c.getHexString()}`;
-    paintSky(css(sk.top), css(sk.low), mode === 'ride' ? 0.42 : 1);
+    paintSky(css(sk.top), css(sk.low), mode === 'ride' ? 0.42 : 1); tags[1].style.visibility = '';
     box.classList.toggle('night', sk.night > 0.5);
     three.clear();
     if (mode === 'map') {
@@ -436,6 +582,22 @@ export async function createStage(box, canvas, tags) {
       const at2 = map.spots(w, h);
       at2.forEach(([x, y], i) => { const t = tags[i], half = t.offsetWidth / 2 + 8, other = at2[1 - i], above = y < other[1] || (y === other[1] && i); const beside = !above && y + 12 + t.offsetHeight > h - 66 && (x - half < 186 || x + half > w - 134), X = beside ? x + (x >= other[0] ? 1 : -1) * (half + 6) : x;
         t.style.transform = `translate(${clamp(X, half, w - half).toFixed(1)}px, ${(beside ? Math.min(y, h - 68 - t.offsetHeight / 2) : y + (above ? -14 : 12)).toFixed(1)}px) translate(-50%, ${beside ? '-50%' : above ? '-100%' : '0'})`; });
+    } else if (mode === 'end') {
+      near = calm.matches ? 1 : clamp((performance.now() - born) / 2600, 0, 1);
+      end.place(w, h, sk, near, 30, 8);
+      three.render(end.scene, end.cam);
+      // 이름표: 도착지와 봉우리. 서로 겹치면 봉우리 이름을 감춘다.
+      const done = [], names = [route.name, ...end.peaks().map((p) => p.text)], where = end.spots(w, h);
+      tags.slice(1).forEach((t, i) => {
+        const s = where[i], bad = !s;
+        if (!bad) { if (t.textContent !== names[i]) t.textContent = names[i]; }
+        const tw = t.offsetWidth, th = t.offsetHeight, x = bad ? 0 : clamp(s[0], tw / 2 + 8, w - tw / 2 - 8), y = bad ? 0 : Math.max(s[1] - (i ? 8 : 22), i ? th + 6 : 0), r = [x - tw / 2 - 4, y - th - 4, x + tw / 2 + 4, y + 4];
+        const hit = bad || r[1] < 0 || (r[3] > h - 66 && (r[0] < 246 || r[2] > w - 134)) || done.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+        const hide = i ? hit || near < 1 : bad;
+        t.style.visibility = hide ? 'hidden' : ''; if (!hide) done.push(r);
+        t.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      });
+      if (near < 1) ask();
     } else { ride.place(m, w, h, sk, calm.matches); three.render(ride.scene, ride.cam); }
   }
   const ask = () => { if (!wait) wait = requestAnimationFrame(draw); };
@@ -443,15 +605,18 @@ export async function createStage(box, canvas, tags) {
   new ResizeObserver(fit).observe(box);
   calm.addEventListener('change', ask);
   let grab = null;
-  canvas.addEventListener('pointerdown', (e) => { if (mode === 'map') { grab = e.clientX; canvas.setPointerCapture(e.pointerId); } });
-  canvas.addEventListener('pointermove', (e) => { if (grab === null) return; map.turn((grab - e.clientX) * 0.006); grab = e.clientX; ask(); });
+  canvas.addEventListener('pointerdown', (e) => { if (mode !== 'ride') { grab = e.clientX; canvas.setPointerCapture(e.pointerId); } });
+  canvas.addEventListener('pointermove', (e) => { if (grab === null) return; (mode === 'map' ? map : end).turn((grab - e.clientX) * 0.006); grab = e.clientX; ask(); });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { grab = null; });
   fit();
   return {
     hasMap: () => !!(map && route && route.pts),
-    setRoute(r) { route = r; ride.setRoute(r); stale = true; if (!(map && r.pts) && mode === 'map') this.mode('ride'); ask(); },
+    setRoute(r) { route = r; ride.setRoute(r); stale = true; if (r.spot !== spotId) { spotId = null; end.clear(); } if ((!(map && r.pts) && mode === 'map') || (mode === 'end' && !end.ready())) this.mode('ride'); ask(); },
+    // 도착지 자료를 넣는다. 자료는 app.js가 받아 온다.
+    async setSpot(id, j) { if (await end.load({ ...j, look: LOOK[id] })) { spotId = id; ask(); } },
+    hasSpot: (id) => end.ready() && spotId === id,
     set(minute, hh) { m = minute; hour = hh; ask(); },
-    mode(x) { mode = x === 'map' && this.hasMap() ? 'map' : 'ride'; box.dataset.mode = mode; ask(); return mode; },
+    mode(x) { const was = mode; mode = x === 'map' && this.hasMap() ? 'map' : x === 'end' && end.ready() ? 'end' : 'ride'; if (mode === 'end' && was !== 'end') born = performance.now(); box.dataset.mode = mode; ask(); return mode; },
     draw,
   };
 }

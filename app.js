@@ -71,7 +71,8 @@
   // ---- 그림: 아래는 곧은 도로, 위는 졸음 선과 멀미 선 ----
   // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
   let cur = 0, stage = null, run = 0, turn = 0, nap = -1; // cur: 지금 보는 위치(분, 소수 가능), nap: 쉬는 중이면 0~1
-  const lineFiles = {};
+  let seen = 'ride'; // 지금 보는 장면
+  const lineFiles = {}, spotFiles = {};
   const L = 30, TOP = 34, BASE = 178, ROAD = 230, STOP = 254, H = 288;
   let W = 720, view = null;
   const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
@@ -132,6 +133,7 @@
     if (rest) { btn.dataset.at = rest[0]; btn.textContent = stops.has(rest[0]) ? '안 쉬기' : '여기서 쉬기'; }
     let c = depMin() + cur;
     stops.forEach((s) => { if (s < cur) c += REST; });
+    if (seen === 'end') c = depMin() + route.min + stops.size * REST; // 도착지는 도착하는 시각의 하늘로
     c = (c + (nap < 0 ? 0 : REST * nap)) % 1440;
     const nod = l.drive[m] >= drowsyCut, sway = l.side[m] >= bigCut;
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
@@ -144,8 +146,9 @@
       : l.side[m] > 0 ? '조금 흔들려요.'
       : next === undefined ? '도착할 때까지 편한 길이에요.' : `앞으로 ${dur(next - m)}은 편한 길이에요.`;
     const put = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
-    put('where', rest ? rest[1] : roadAt(m) || (m ? '이름 없는 길' : '출발'));
-    put('here', say);
+    if (seen === 'end') { btn.classList.add('off'); btn.disabled = true; }
+    put('where', seen === 'end' ? data.places[$('to').value].name : rest ? rest[1] : roadAt(m) || (m ? '이름 없는 길' : '출발'));
+    put('here', seen === 'end' ? `${clock(route.min)}에 도착해요.` : say);
     // 졸린 구간에서는 눈꺼풀이 내려온다. 달리는 동안에는 깜빡인다.
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     $('stage').style.setProperty('--lid', nap >= 0 && !still ? 1.8 * Math.min(1, Math.max(0, Math.min((nap - 0.15) / 0.2, (0.8 - nap) / 0.15))) : !nod ? 0 : run && !still ? 0.45 + 0.55 * Math.max(0, Math.sin(performance.now() / 420)) ** 3 : 0.5);
@@ -160,6 +163,7 @@
   async function feed() {
     if (!stage) return;
     const id = ++turn, from = $('from').value, to = $('to').value, r = route, v = view;
+    $('v-end').disabled = !stage.hasSpot(to);
     let pts = null;
     try {
       if (r.line) pts = points(r.line);
@@ -168,23 +172,34 @@
     if (id !== turn) return;
     const name = data.places[to].name;
     stage.setRoute({
-      min: r.min, pts, side: v.side, hard: v.h, city: from !== 'here' && from !== 'jeju', pace: pace(),
+      min: r.min, pts, side: v.side, hard: v.h, spot: to, name,
+      fast: Array.from({ length: r.min }, (_, i) => (/고속(도로|국도|화도로)/.test(roadAt(i)) ? 1 : 0)), city: from !== 'here' && from !== 'jeju', pace: pace(),
       signs: [...r.rests.map(([m, n]) => ({ at: m, name: n, kind: isShelter(n) ? 'nap' : 'rest', stop: stops.has(m) })), { at: r.min - 1, name, kind: 'end' }],
     });
     $('tagfrom').textContent = $('from').selectedOptions[0].text;
     $('tagto').textContent = name;
     $('v-map').disabled = !stage.hasMap();
-    if (!stage.hasMap()) look('ride');
+    if ((seen === 'map' && !stage.hasMap()) || (seen === 'end' && !stage.hasSpot(to))) look('ride');
     moveCar();
+    // 도착지의 실제 땅 모양. 못 받으면 그 단추만 쓰지 못한다.
+    if (stage.hasSpot(to)) return;
+    try {
+      const j = await (spotFiles[to] ??= getJson(`data/spot-${to}.json`, 15000, ''));
+      if (id === turn || $('to').value === to) await stage.setSpot(to, j);
+    } catch (e) { delete spotFiles[to]; }
+    $('v-end').disabled = !stage.hasSpot($('to').value);
   }
   function look(mode) {
-    const now = stage ? stage.mode(mode) : 'ride';
+    const now = seen = stage ? stage.mode(mode) : 'ride';
+    $('v-end').setAttribute('aria-pressed', now === 'end');
     $('v-ride').setAttribute('aria-pressed', now === 'ride');
     $('v-map').setAttribute('aria-pressed', now === 'map');
   }
-  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '처음부터 달리기' : '달려 보기'; }
+  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '다시 달리기' : '달려 보기'; }
+  const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
   function play() {
     if (run) { halt(); moveCar(); return; }
+    back();
     if (cur >= route.min - 1) cur = 0;
     $('play').textContent = '멈추기';
     let last = performance.now();
@@ -203,7 +218,7 @@
       cur += (dt * route.min * Math.min(1, 0.3 + near / 30)) / seconds();
       if (picked.length && cur >= picked[0]) { cur = picked[0]; nap = 0; }
       const end = cur >= route.min - 1;
-      if (end) halt(); else run = requestAnimationFrame(step);
+      if (end) { halt(); if (seen === 'ride' && stage && stage.hasSpot($('to').value)) look('end'); } else run = requestAnimationFrame(step);
       moveCar();
     };
     run = requestAnimationFrame(step);
@@ -211,7 +226,7 @@
   async function openStage() {
     try {
       const { createStage } = await import('./scene.js');
-      stage = await createStage($('stage'), $('view3d'), [$('tagfrom'), $('tagto')]);
+      stage = await createStage($('stage'), $('view3d'), ['tagfrom', 'tagto', 'tagp1', 'tagp2'].map($));
       $('stage').classList.remove('wait');
       await feed();
     } catch (e) { stage = null; $('stage').className = 'flat'; } // 입체 장면을 못 쓰는 기기에서는 글만 보여 준다
@@ -271,7 +286,7 @@
       if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
       b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '쉬어 감' : '쉬기';
-      b.onclick = () => { halt(); if (on) stops.delete(m); else { stops.add(m); cur = m; } render(); };
+      b.onclick = () => { halt(); back(); if (on) stops.delete(m); else { stops.add(m); cur = m; } render(); };
       li.append(b); box.append(li);
     }
     if (focus) { const f = box.querySelector(`[data-stop="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
@@ -420,10 +435,9 @@
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('altbtn').onclick = () => pickRoute(1 - alt);
     $('more').onclick = () => { showAll = !showAll; render(); };
-    $('pos').oninput = () => { halt(); cur = +$('pos').value; moveCar(); };
+    $('pos').oninput = () => { halt(); back(); cur = +$('pos').value; moveCar(); };
     $('play').onclick = play;
-    $('v-ride').onclick = () => look('ride');
-    $('v-map').onclick = () => look('map');
+    for (const k of ['ride', 'map', 'end']) $(`v-${k}`).onclick = () => { if (k === 'end' && run) halt(); look(k); moveCar(); };
     $('sleep').onchange = () => { sleep = +$('sleep').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; halt(); stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;
@@ -437,7 +451,7 @@
       const px = (r) => (Math.abs(X(r[0]) - x) * box.width) / W;
       const hit = press && [...route.rests].sort((a, b) => px(a) - px(b))[0];
       if (hit && px(hit) <= 12) m = hit[0];
-      halt(); cur = m;
+      halt(); back(); cur = m;
       moveCar();
     };
     $('scene').addEventListener('pointerdown', drag);

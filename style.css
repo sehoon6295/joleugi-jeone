@@ -55,19 +55,20 @@ button { cursor: pointer; }
 #scene text.p { fill: #1d2b22; font-weight: 700; }
 #scene .ring { visibility: hidden; }
 #pos:focus-visible + #scene .ring { visibility: visible; }
-#stage { position: relative; height: 340px; margin-top: 14px; border-radius: 22px; overflow: hidden; background: linear-gradient(#8fcbe0, #dff0e6 58%); }
+#stage { position: relative; user-select: none; -webkit-user-select: none; height: 340px; margin-top: 14px; border-radius: 22px; overflow: hidden; background: linear-gradient(#8fcbe0, #dff0e6 58%); }
 #view3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #stage.wait #view3d { opacity: 0; }
-#stage[data-mode="map"] #view3d { touch-action: pan-y; cursor: grab; }
+#stage[data-mode="map"] #view3d, #stage[data-mode="end"] #view3d { touch-action: pan-y; cursor: grab; }
 .now { position: absolute; left: 14px; top: 14px; max-width: min(400px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 10px 16px 11px; border-radius: 16px; background: var(--panel); font-size: 15px; line-height: 1.5; }
 .now p { color: var(--soft); }
-#stage[data-mode="map"] .now { display: none; }
+#stage[data-mode="map"] .now, #stage[data-mode="end"] .now { display: none; }
 .lid { position: absolute; left: -12%; right: -12%; height: 62%; background: #070a10; opacity: .88; pointer-events: none; }
 .lid.top { bottom: 100%; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(calc(var(--lid, 0) * 52%)); }
 .lid.low { top: 100%; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(calc(var(--lid, 0) * -34%)); }
-#stage[data-mode="map"] .lid, #stage.wait .lid, #stage:not([data-mode="map"]) .tag, #stage.wait .tag { display: none; }
+#stage[data-mode="map"] .lid, #stage[data-mode="end"] .lid, #stage.wait .lid, #stage:not([data-mode="map"], [data-mode="end"]) .tag, #stage[data-mode="map"] .tag.top, #stage[data-mode="end"] #tagfrom, #stage.wait .tag { display: none; }
 .tag { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 9px; background: #1d2b22; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .tag.end { background: #c93f28; }
+.tag.top { background: rgba(255, 255, 255, .92); color: #1d2b22; font-size: 13px; font-weight: 600; }
 .views { position: absolute; left: 14px; bottom: 14px; display: flex; padding: 3px; border-radius: 25px; background: var(--panel); }
 .views button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: transparent; font-weight: 600; }
 .views button[aria-pressed="true"] { background: var(--pick); color: var(--pickink); }
@@ -113,6 +114,8 @@ footer p + p { margin-top: 8px; }
   h2 { font-size: 20px; }
   .road { margin-top: 24px; }
   #scene { margin-top: 12px; }
+  .views button { padding: 0 11px; }
+  #play { padding: 0 17px; }
   #stage { height: 270px; margin-top: 10px; margin-left: -8px; margin-right: -8px; }
   #trip { grid-template-columns: 1fr 1.25fr; }
   .field:nth-child(3)::before { display: none; }
