@@ -2,12 +2,15 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const REST = 15; // 한 번 쉬는 시간(분)
-  // 어젯밤 잠. 사고 운전자 6,845명 연구(Tefft 2018)에서 사고 책임이 있을 오즈비는 7~9시간에 견주어
+  // 잔 시간. 사고 운전자 6,845명 연구(Tefft 2018)에서 사고 책임이 있을 오즈비는 7~9시간에 견주어
   // 6시간 1.3, 5시간 1.9, 4시간 2.9, 4시간 미만 15.1이었다. 10시간 이상은 1.3이지만 뚜렷한 차이가 아니어서 1로 둔다.
   const ODDS = (h) => (h < 4 ? 15.1 : h < 5 ? 2.9 : h < 6 ? 1.9 : h < 7 ? 1.3 : 1);
   // 같은 연구에서 3시간 넘게 이어 달린 운전자도 2.9였다. 그래서 모자란 잠을 "이미 달린 시간(분)"으로 바꾼다.
   // 6시간 44분, 5시간 109분, 4시간 180분. 바꾸는 방법은 이 앱이 정한 것이다.
   const debt = (h) => (180 * Math.log(ODDS(h))) / Math.log(2.9);
+  // 적게 자면 달리는 동안 졸음도 더 빨리 쌓인다. 2시간 운전에서는 막판에 차이가 났고(Zeller 2020),
+  // 50분 운전에서는 뚜렷하지 않았다(Cellini 2023). 그래서 작게 잡는다: 6시간 1.07배, 5시간 1.18배, 4시간 이하 1.3배. 이 값은 앱이 정했다.
+  const speed = (h) => 1 + 0.3 * Math.min(1, debt(h) / 180);
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   // 깨어 있은 시간(분). 16시간쯤(15.84)을 넘으면 넘은 만큼 거의 곧게 집중이 끊긴다(Van Dongen 2003).
   // 졸음 사고 조사(Stutts 1999)에서 15~20시간 깨어 있은 사람은 9.4로 4~6시간 잔 사람(10.4)과 비슷했고, 20시간 이상은 56.6이었다.
@@ -61,7 +64,7 @@
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
       const day = dayPart(dep + i + rested);
       if (at.has(i)) { last = i; rested += REST; }
-      const since = i - last, long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 쉬어서는 풀리지 않는다
+      const since = (i - last) * speed(sleep), long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 쉬어서는 풀리지 않는다
       const dull = ((m / 100) * Math.min(1.25, since / 120)) / 1.25;
       // 굽은 길이라도 쉬지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
       const tired = Math.min(drowsyCut * 1.2, (since / 150) * drowsyCut);
@@ -439,8 +442,8 @@
     $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
     $('sleepmsg').classList.toggle('warn', sleep <= TOO_LITTLE); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
-      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 이미 ${dur(early)}쯤 달린 것처럼 졸리고, 쉬어 가도 이만큼은 남아요.`
-      : sleep < 7 ? `${sleep}시간 잤다면 이미 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요. 이만큼은 쉬어 가도 남아요.`
+      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸리고, 졸음도 더 빨리 쌓여요.`
+      : sleep < 7 ? `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발하고, 졸음도 더 빨리 쌓여요.`
       : '10시간 이상은 7~9시간 잔 것과 같게 계산해요. 사고 연구에서 뚜렷한 차이가 없었어요.';
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     if (wake === null) $('wake').value = `${String(Math.floor(wakeMin() / 60)).padStart(2, '0')}:${String(wakeMin() % 60).padStart(2, '0')}`;
