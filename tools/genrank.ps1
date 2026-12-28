@@ -1,11 +1,12 @@
 # Fetches this week's AI answers from the GenRank API and writes data\genrank.json.
 # The key is GENRANK_API_KEY, from the environment or from the .env file (not committed). It is never printed.
 # Full responses are kept in .cache\genrank\<week>\ (not committed), so a week is fetched only once.
+# Places, questions and word patterns are in tools\places.json.
 # On any failure the existing data\genrank.json is left as it is and the exit code is 1.
 param([string]$Base = 'https://www.genrank.com/api/v2', [string]$Out, [string]$Cache, [string]$EnvFile, [double]$Pause = 2.2)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$root = Split-Path $PSScriptRoot -Parent
 if (-not $Out) { $Out = Join-Path (Join-Path $root 'data') 'genrank.json' }
 if (-not $EnvFile) { $EnvFile = Join-Path $root '.env' }
 if (-not $Cache) { $Cache = Join-Path (Join-Path $root '.cache') 'genrank' }
@@ -36,7 +37,7 @@ try {
     }
   }
   if (-not $key) { throw 'GENRANK_API_KEY is empty. Put it in the .env file.' }
-  $conf = $utf8.GetString([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'genrank-places.json'))) | ConvertFrom-Json
+  $conf = $utf8.GetString([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'places.json'))) | ConvertFrom-Json
 
   $runs = (Get-Api '/runs?language=ko&scope=national&weeks=4' | ConvertFrom-Json).runs
   $week = $runs | Where-Object { $_.status -eq 'completed' } | ForEach-Object { ([string]$_.week_start).Substring(0, 10) } | Sort-Object | Select-Object -Last 1
@@ -44,29 +45,56 @@ try {
   $dir = Join-Path $Cache $week
   [IO.Directory]::CreateDirectory($dir) | Out-Null
 
-  $places = [ordered]@{}
+  $found = @{}; $sum = @{}
+  $seen = New-Object 'Collections.Generic.Dictionary[string,int]'
   $words = [ordered]@{ total = 0; drowsy = 0; sick = 0; ship = 0 }
-  foreach ($q in $conf.questions) {
-    $file = Join-Path $dir ($q.slug + '.json')
+  foreach ($prop in $conf.questions.PSObject.Properties) {
+    $slug = $prop.Name
+    $file = Join-Path $dir ($slug + '.json')
     if (Test-Path -LiteralPath $file) { $json = $utf8.GetString([IO.File]::ReadAllBytes($file)) }
-    else { $json = Get-Api ('/questions/' + $q.slug + '/results?language=ko&week=' + $week) }
+    else { $json = Get-Api ('/questions/' + $slug + '/results?language=ko&week=' + $week) }
     $res = $json | ConvertFrom-Json
-    if (([string]$res.week_start).Substring(0, 10) -ne $week) { throw "Wrong week returned for $($q.slug)" }
-    $texts = @($res.responses | Where-Object { $_.status -eq 'ok' -and $_.response_text } | ForEach-Object { [string]$_.response_text })
-    if (-not $texts.Count) { throw "No answers for $($q.slug)" }
+    if (([string]$res.week_start).Substring(0, 10) -ne $week) { throw "Wrong week returned for $slug" }
+    $answers = @($res.responses | Where-Object { $_.status -eq 'ok' -and $_.response_text })
+    if (-not $answers.Count) { throw "No answers for $slug" }
     if (-not (Test-Path -LiteralPath $file)) { [IO.File]::WriteAllText($file, $json, $utf8) }
-    if ($res.question.status -eq 'retired') { Write-Output "note: $($q.slug) is retired, replaced by $($res.question.replaced_by)" }
+    if ($res.question.status -eq 'retired') { Write-Output "note: $slug is retired, replaced by $($res.question.replaced_by)" }
 
-    foreach ($p in $q.places.PSObject.Properties) {
-      $places[$p.Name] = [ordered]@{ slug = $q.slug; title = [string]$res.question.text; n = @($texts | Where-Object { $_ -match $p.Value }).Count; total = $texts.Count }
+    # Each answer counts once per place, by the names GenRank extracted as recommendations.
+    foreach ($a in $answers) {
+      foreach ($e in @($a.entities | ForEach-Object { [string]$_.slug } | Select-Object -Unique)) { if ($e) { if ($seen.ContainsKey($e)) { $seen[$e]++ } else { $seen[$e] = 1 } } }
     }
+    foreach ($p in $conf.places.PSObject.Properties) {
+      $names = @($p.Value.e); $n = 0
+      foreach ($a in $answers) { if (@($a.entities | Where-Object { $names -ccontains [string]$_.slug }).Count) { $n++ } }
+      if (-not $n) { continue }
+      $sum[$p.Name] = $n + [int]$sum[$p.Name]
+      if (-not $found[$p.Name] -or $n -gt $found[$p.Name].n) {
+        $found[$p.Name] = [ordered]@{ slug = $slug; group = [string]$prop.Value; title = [string]$res.question.text; n = $n; total = $answers.Count }
+      }
+    }
+    $texts = @($answers | ForEach-Object { [string]$_.response_text })
     $words.total += $texts.Count
     $words.drowsy += @($texts | Where-Object { $_ -match $conf.drowsy }).Count
     $words.sick += @($texts | Where-Object { $_ -match $conf.sick }).Count
     # answers that mention motion sickness only next to a boat
     $words.ship += @($texts | Where-Object { $_ -match $conf.sick -and ($_ -replace $conf.ship, '') -notmatch $conf.sick }).Count
-    Write-Output "$($q.slug): $($texts.Count) answers"
+    Write-Output "${slug}: $($texts.Count) answers"
   }
+
+  # Keep places that at least two answers recommended, grouped by question, most recommended first.
+  $places = [ordered]@{}
+  foreach ($prop in $conf.questions.PSObject.Properties) {
+    $ids = @($found.Keys | Where-Object { $sum[$_] -ge 2 -and $found[$_].slug -eq $prop.Name } | Sort-Object @{ Expression = { $found[$_].n }; Descending = $true }, @{ Expression = { $_ } })
+    foreach ($id in $ids) { $places[$id] = $found[$id] }
+  }
+  if (-not $places.Count) { throw 'No recommended places matched.' }
+
+  $known = @($conf.places.PSObject.Properties | ForEach-Object { $_.Value.e }) + @($conf.skip.PSObject.Properties | ForEach-Object { $_.Value })
+  $new = @($seen.Keys | Where-Object { $seen[$_] -ge 2 -and $known -cnotcontains $_ } | Sort-Object)
+  if ($new.Count) { Write-Output "new names, not in places.json yet: $($new -join ', ')" }
+  $gone = @($conf.places.PSObject.Properties | Where-Object { -not $places.Contains($_.Name) } | ForEach-Object { $_.Name })
+  if ($gone.Count) { Write-Output "not recommended this week: $($gone -join ', ')" }
 
   $data = [ordered]@{ week = $week; by = 'api'; words = $words; places = $places }
   $tmp = $Out + '.tmp'

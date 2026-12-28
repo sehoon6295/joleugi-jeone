@@ -208,7 +208,7 @@
     const drowsy = w.drowsy ? `졸음을 말한 답은 ${w.drowsy}편` : '졸음을 말한 답은 없고';
     const sick = !w.sick ? '멀미를 말한 답도 없었어요.' : road ? `멀미를 말한 답은 ${w.sick}편이었어요.` : `멀미를 말한 답은 배 이야기 ${w.ship}편뿐이었어요.`;
     $('aih').textContent = w.drowsy || road ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
-    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n ? `${s.n}편에 ${josa(name, '이', '가')} 나옵니다.` : `${josa(name, '을', '를')} 말한 답은 없습니다.`} 여행지를 묻는 답 ${w.total}편에서 가는 길의 ${drowsy}${w.drowsy ? ', ' : ' '}${sick}`;
+    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n}편이 ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 ${drowsy}${w.drowsy ? ', ' : ' '}${sick}`;
     $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
     const [y, m, d] = said.week.split('-').map(Number);
     $('aiweek').textContent = `${y}년 ${m}월 ${d}일 주 측정`;
@@ -300,8 +300,15 @@
     const from = $('from').value, keep = $('to').value, ids = Object.keys(data.places).filter((p) => (from === 'here'
       ? data.places[p].jeju === here.jeju && Engine.dist(here.at, data.places[p].at) > 3000
       : data.routes[`${from}-${p}`]));
-    $('to').replaceChildren(...ids.map((p) => new Option(data.places[p].name, p)));
-    if (ids.includes(keep)) $('to').value = keep;
+    // 이번 주 AI가 추천한 곳만, 물어본 질문별로 묶는다. 자료를 못 받았으면 모두 보여 준다.
+    const picked = said ? Object.keys(said.places).filter((p) => ids.includes(p)) : ids, groups = new Map();
+    for (const p of picked) {
+      const g = said ? said.places[p].group : '여행지';
+      if (!groups.has(g)) { groups.set(g, document.createElement('optgroup')); groups.get(g).label = g; }
+      groups.get(g).append(new Option(data.places[p].name, p));
+    }
+    $('to').replaceChildren(...groups.values());
+    if (picked.includes(keep)) $('to').value = keep;
   }
 
   async function start() {
@@ -319,7 +326,7 @@
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();
-    if (data.routes['seoul-jirisan']) $('to').value = 'jirisan';
+    if ($('to').querySelector('[value="jirisan"]')) $('to').value = 'jirisan';
     $('from').onchange = () => choose(true);
     $('to').onchange = () => choose(false);
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
