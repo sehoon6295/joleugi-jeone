@@ -421,8 +421,9 @@
     const l = lines(), h = hard(l);
     const early = Math.round(awake(sleep) / 5) * 5;
     $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
-    $('sleepmsg').classList.toggle('warn', sleep < TOO_LITTLE);
+    $('sleepmsg').classList.toggle('warn', sleep <= TOO_LITTLE); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
+      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 이미 ${dur(early)}쯤 달린 것처럼 졸리고, 쉬어 가도 이만큼은 남아요.`
       : sleep < 7 ? `${sleep}시간 잤다면 이미 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요. 이만큼은 쉬어 가도 남아요.`
       : '10시간 이상은 7~9시간 잔 것과 같게 계산해요. 사고 연구에서 뚜렷한 차이가 없었어요.';
     drawSummary(l, h); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
