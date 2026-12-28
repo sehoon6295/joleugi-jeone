@@ -11,8 +11,8 @@
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
   const depMin = () => { const [h, m] = ($('dep').value || '09:00').split(':').map(Number); return h * 60 + m; };
   // 주행 m분 지점의 시각. 그 전에 쉰 시간을 더한다.
-  function clock(m) {
-    let t = depMin() + m;
+  function clock(m, more = 0) {
+    let t = depMin() + m + more;
     stops.forEach((s) => { if (s < m) t += REST; });
     t = ((t % 1440) + 1440) % 1440;
     const h = Math.floor(t / 60);
@@ -70,7 +70,7 @@
 
   // ---- 그림: 아래는 곧은 도로, 위는 졸음 선과 멀미 선 ----
   // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
-  let cur = 0, stage = null, run = 0, turn = 0; // cur: 지금 보는 위치(분, 소수 가능)
+  let cur = 0, stage = null, run = 0, turn = 0, nap = -1; // cur: 지금 보는 위치(분, 소수 가능), nap: 쉬는 중이면 0~1
   const lineFiles = {};
   const L = 30, TOP = 34, BASE = 178, ROAD = 230, STOP = 254, H = 288;
   let W = 720, view = null;
@@ -122,7 +122,7 @@
     $('pos').value = m;
     $('car').setAttribute('transform', `translate(${x} ${ROAD})`);
     $('now').setAttribute('x1', x); $('now').setAttribute('x2', x);
-    $('nowt').setAttribute('x', Math.max(54, Math.min(W - 54, X(cur))).toFixed(1)); $('nowt').textContent = clock(m);
+    $('nowt').setAttribute('x', Math.max(54, Math.min(W - 54, X(cur))).toFixed(1)); $('nowt').textContent = clock(m, nap < 0 ? 0 : Math.floor(REST * nap));
     for (const [k, y] of [['drive', y1], ['side', y2]]) { $(`dot-${k}`).setAttribute('cx', x); $(`dot-${k}`).setAttribute('cy', y.toFixed(1)); }
     // 두 점이 겹치면 뒤의 점을 키워 둘 다 보이게 한다
     $('dot-side').setAttribute('r', Math.abs(y1 - y2) < 12 ? 11.5 : 7);
@@ -132,11 +132,13 @@
     if (rest) { btn.dataset.at = rest[0]; btn.textContent = stops.has(rest[0]) ? '안 쉬기' : '여기서 쉬기'; }
     let c = depMin() + cur;
     stops.forEach((s) => { if (s < cur) c += REST; });
-    c %= 1440;
+    c = (c + (nap < 0 ? 0 : REST * nap)) % 1440;
     const nod = l.drive[m] >= drowsyCut, sway = l.side[m] >= bigCut;
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
     const next = [...h.drive, ...h.side].map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0];
-    const say = nod && sway ? '졸리고 많이 흔들려요. 먼 곳을 보세요.'
+    const say = nap >= 0 ? (nap < 0.8 ? `${REST}분 쉬는 중이에요.` : '푹 쉬었어요. 다시 출발해요.')
+      : stops.has(m) ? `여기서 ${REST}분 쉬어 가요.`
+      : nod && sway ? '졸리고 많이 흔들려요. 먼 곳을 보세요.'
       : sway ? '많이 흔들려요. 먼 곳을 보세요.'
       : nod ? `${late || '졸리기 쉬워요.'} 말을 걸어 주세요.`
       : l.side[m] > 0 ? '조금 흔들려요.'
@@ -146,7 +148,7 @@
     put('here', say);
     // 졸린 구간에서는 눈꺼풀이 내려온다. 달리는 동안에는 깜빡인다.
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('stage').style.setProperty('--lid', !nod ? 0 : run && !still ? 0.45 + 0.55 * Math.max(0, Math.sin(performance.now() / 420)) ** 3 : 0.5);
+    $('stage').style.setProperty('--lid', nap >= 0 && !still ? 1.8 * Math.min(1, Math.max(0, Math.min((nap - 0.15) / 0.2, (0.8 - nap) / 0.15))) : !nod ? 0 : run && !still ? 0.45 + 0.55 * Math.max(0, Math.sin(performance.now() / 420)) ** 3 : 0.5);
     if (stage) stage.set(cur, c / 60);
     $('pos').setAttribute('aria-valuetext', `${clock(m)}, 출발 ${dur(m)} 뒤`);
   }
@@ -154,6 +156,7 @@
   // ---- 입체 장면 (scene.js) ----
   const points = (d) => { const out = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out.push([x / 1e4, y / 1e4]); } return out; };
   const seconds = () => Math.max(14, Math.min(32, route.min / 7)); // 달려 보기에 걸리는 시간
+  const pace = () => (24 * seconds()) / route.min; // 1분에 해당하는 장면 속 거리
   async function feed() {
     if (!stage) return;
     const id = ++turn, from = $('from').value, to = $('to').value, r = route, v = view;
@@ -165,8 +168,8 @@
     if (id !== turn) return;
     const name = data.places[to].name;
     stage.setRoute({
-      min: r.min, pts, side: v.side, hard: v.h, city: from !== 'here' && from !== 'jeju', pace: (24 * seconds()) / r.min,
-      signs: [...r.rests.map(([m, n]) => ({ at: m, name: n, kind: 'rest' })), { at: r.min - 1, name, kind: 'end' }],
+      min: r.min, pts, side: v.side, hard: v.h, city: from !== 'here' && from !== 'jeju', pace: pace(),
+      signs: [...r.rests.map(([m, n]) => ({ at: m, name: n, kind: isShelter(n) ? 'nap' : 'rest', stop: stops.has(m) })), { at: r.min - 1, name, kind: 'end' }],
     });
     $('tagfrom').textContent = $('from').selectedOptions[0].text;
     $('tagto').textContent = name;
@@ -179,15 +182,26 @@
     $('v-ride').setAttribute('aria-pressed', now === 'ride');
     $('v-map').setAttribute('aria-pressed', now === 'map');
   }
-  function halt() { cancelAnimationFrame(run); run = 0; $('play').textContent = cur >= route.min - 1 ? '처음부터 달리기' : '달려 보기'; }
+  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '처음부터 달리기' : '달려 보기'; }
   function play() {
     if (run) { halt(); moveCar(); return; }
     if (cur >= route.min - 1) cur = 0;
     $('play').textContent = '멈추기';
     let last = performance.now();
+    const picked = [...stops].filter((s) => s >= cur).sort((a, b) => a - b);
     const step = (t) => {
-      cur += (Math.min(0.1, Math.max(0, (t - last) / 1000)) * route.min) / seconds();
+      const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
       last = t;
+      if (nap >= 0) { // 고른 쉴 곳에서 잠깐 멈춰 쉰다
+        nap += dt / 3.4;
+        if (nap >= 1) { nap = -1; cur = picked.shift() + 0.5; }
+        run = requestAnimationFrame(step);
+        moveCar();
+        return;
+      }
+      const near = Math.min(...[...stops].map((s) => Math.abs(s - cur) * pace())); // 쉴 곳 앞뒤에서는 천천히
+      cur += (dt * route.min * Math.min(1, 0.3 + near / 30)) / seconds();
+      if (picked.length && cur >= picked[0]) { cur = picked[0]; nap = 0; }
       const end = cur >= route.min - 1;
       if (end) halt(); else run = requestAnimationFrame(step);
       moveCar();
@@ -257,7 +271,7 @@
       if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
       b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '쉬어 감' : '쉬기';
-      b.onclick = () => { on ? stops.delete(m) : stops.add(m); render(); };
+      b.onclick = () => { halt(); if (on) stops.delete(m); else { stops.add(m); cur = m; } render(); };
       li.append(b); box.append(li);
     }
     if (focus) { const f = box.querySelector(`[data-stop="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
@@ -411,7 +425,7 @@
     $('v-ride').onclick = () => look('ride');
     $('v-map').onclick = () => look('map');
     $('sleep').onchange = () => { sleep = +$('sleep').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
-    $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
+    $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; halt(); stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;
     const drag = (e) => {
       const press = e.type === 'pointerdown';

@@ -27,8 +27,8 @@ function side(points, width, bevel, mat) {
   g.rotateY(Math.PI / 2); // 앞쪽이 -z
   return new T.Mesh(g, mat);
 }
-function makeCar() {
-  const car = new T.Group(), body = flat('#f2c230', { flatShading: false }), dark = flat('#26302b'), glass = flat('#3d5563'), white = flat('#fffdf5');
+function makeCar(color = '#f2c230') {
+  const car = new T.Group(), body = flat(color, { flatShading: false }), dark = flat('#26302b'), glass = flat('#3d5563'), white = flat('#fffdf5');
   car.add(side([[-1.85, 0.5], [-1.7, 1.0], [-0.9, 1.12], [1.2, 1.12], [1.8, 1.0], [1.85, 0.5], [1.6, 0.42], [-1.6, 0.42]], 1.8, 0.12, body));
   car.add(side([[-0.95, 1.15], [-0.35, 1.68], [0.95, 1.68], [1.45, 1.15]], 1.55, 0.06, glass));
   car.add(side([[-0.34, 1.68], [-0.25, 1.78], [0.9, 1.78], [1.0, 1.68]], 1.6, 0.07, body));
@@ -274,12 +274,41 @@ function rideScene(relief) {
     tex.needsUpdate = true;
   }
 
+  // 쉴 곳: 옆길, 주차장, 건물. 휴게소와 졸음쉼터가 다르게 생겼다.
+  const ramp = strip(44, '#4a544e', 0.046);
+  { const x = []; for (let i = 1; i < 44; i++) { const k = i * 2; x.push(k - 2, k - 1, k, k - 1, k + 1, k); } ramp.geometry.setIndex(x); }
+  const yard = new T.Group(), store = new T.Group(), hut = new T.Group();
+  const block = (g, w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const lineMat = flat('#f4f1e4'), roofMat = flat('#d8754f'), wood = flat('#a9774d'), wallMat = flat('#fff7e6'), paneMat = flat('#7fa3b1');
+  block(yard, 15, 0.1, 26, 16.6, 0, 0, flat('#58635c')).castShadow = false;
+  for (let i = 0; i < 5; i++) block(yard, 5, 0.02, 0.14, 15.6, 0.07, -8 + i * 4, lineMat).castShadow = false;
+  const other = [makeCar('#6fa3c4'), makeCar('#e9ece6')];
+  other[0].position.set(15.6, 0, -6); other[1].position.set(15.6, 0, 2.1);
+  other.forEach((c) => { c.rotation.y = -Math.PI / 2; });
+  store.add(...other);
+  block(store, 7.5, 4, 17, 25.6, 2, -2, wallMat);
+  block(store, 8.6, 0.6, 18.4, 25.4, 4.3, -2, roofMat);
+  block(store, 0.1, 1.7, 14.5, 21.8, 1.7, -2, paneMat);
+  block(store, 1.9, 0.16, 15.5, 21, 3.1, -2, roofMat);
+  for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) block(hut, 0.2, 2.6, 0.2, 20 + x, 1.3, -3 + z, wood);
+  const cap = new T.Mesh(new T.ConeGeometry(4.2, 1.6, 4).rotateY(Math.PI / 4), flat('#5d9763')); cap.position.set(20, 3.4, -3); cap.castShadow = true; hut.add(cap);
+  block(hut, 2.6, 0.18, 0.7, 20, 0.6, -3, wood); block(hut, 0.7, 0.18, 2.6, 21.2, 0.6, -3, wood);
+  yard.add(store, hut);
+  scene.add(yard);
+  const ease = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+  // 쉴 곳에서 u만큼 떨어진 자리의 옆길 위치(오른쪽으로 벗어난 거리)
+  const aside = (v) => 8.6 * (ease((v + 29) / 20) - ease((v - 9) / 20));
+
   // 굽은 길 모양. 흔들림이 클수록 좌우로 크게 휜다.
   const W1 = 34, W2 = 57;
   const f = (u) => Math.sin(u / W1) + 0.8 * Math.sin(u / W2 + 1.3), df = (u) => Math.cos(u / W1) / W1 + (0.8 * Math.cos(u / W2 + 1.3)) / W2, ddf = (u) => -Math.sin(u / W1) / W1 ** 2 - (0.8 * Math.sin(u / W2 + 1.3)) / W2 ** 2;
-  let r = null, land = [], shore = [], K = 3;
+  let r = null, land = [], shore = [], show = [], K = 3;
   function setRoute(next) {
     r = next; K = r.pace;
+    // 쉴 곳이 촘촘하면 서로 겹치므로 솎는다. 고른 곳과 도착지는 늘 남긴다.
+    show = r.signs.filter((s) => s.stop || s.kind === 'end');
+    for (const s of r.signs) if (!show.includes(s) && show.every((o) => Math.abs(o.at - s.at) * K > (o.stop ? 100 : 70))) show.push(s);
+    show.sort((a, b) => a.at - b.at);
     land = Array(r.min).fill(120); shore = Array(r.min).fill(0);
     if (!r.pts || !relief) return;
     // 1분마다 둘레 땅의 높이와, 길 옆 6km에 바다가 있는지 본다
@@ -311,11 +340,14 @@ function rideScene(relief) {
       // 길가
       for (const b of banks) b.count = 0;
       const from = Math.floor((D - 10) / 4), to = Math.ceil((D + 150) / 4);
-      const next = r.signs.find((s) => s.at * K - D > -7 && s.at * K - D < 150), ns = next ? next.at * K - D : -99;
+      const seen = show.filter((s) => s.at * K - D > (s.kind === 'end' ? -7 : -30) && s.at * K - D < 150);
+      // 고른 곳끼리 붙어 있으면 더 가까운 쪽을 그린다
+      const next = seen.reduce((a, s) => (a && s.stop && Math.abs(s.at * K - D) < Math.abs(a.at * K - D) ? s : a), seen[0]), ns = next ? next.at * K - D : -999;
+      const rest = next && next.kind !== 'end', ss = rest ? ns - 34 : ns; // 표지판은 옆길보다 먼저 나온다
       for (let i = from; i <= to; i++) for (const sd of [-1, 1]) for (const row of [0, 1]) {
         const k = i * 4 + (sd + 1) + row, a = hash(k, 1), b = hash(k, 2), c = hash(k, 3), s = i * 4 - D + b * 2, off = row ? 17 + c * 26 : 7.5 + c * 7;
         if (coast * sd > 0.25 && off > 11) continue;
-        if (sd > 0 && s > ns - 16 && s < ns + 3 && off < 17) continue; // 표지판 앞은 비운다
+        if (sd > 0 && ((s > ss - 16 && s < ss + 3 && off < 17) || (rest && s > ns - 32 && s < ns + 31 && off < (s > ns - 15 && s < ns + 17 ? 34 : 15)))) continue; // 표지판과 쉴 곳 앞은 비운다
         const x = cx(s) + sd * off, z = -s, turn = b * 6.28, size = 0.85 + b * 0.6;
         // 도시에서 떠날 때는 처음 얼마 동안 건물이 늘어선다
         if (r.city && i * 4 < 90) {
@@ -333,8 +365,17 @@ function rideScene(relief) {
       }
       for (const b of banks) { b.instanceMatrix.needsUpdate = true; b.instanceColor.needsUpdate = true; }
       // 표지판
-      sign.visible = !!next;
-      if (next) { paint(next); sign.position.set(cx(ns) + 9, 0, -ns); sign.rotation.y = -Math.atan(dx(ns)) - 0.14; }
+      yard.visible = ramp.visible = !!rest;
+      if (rest) {
+        const t = -Math.atan(dx(ns)), list = Array.from({ length: 44 }, (_, i) => ns - 29 + (58 * i) / 43);
+        yard.position.set(cx(ns), 0, -ns); yard.rotation.y = t;
+        store.visible = next.kind === 'rest'; hut.visible = !store.visible;
+        const p = ramp.geometry.attributes.position;
+        list.forEach((s, i) => { const c = 1.8 + aside(s - ns), t2 = dx(s), n = Math.hypot(1, t2); [c - 2.1, c + 2.1].forEach((o, j) => p.setXYZ(i * 2 + j, cx(s) + o / n, 0.046, -s + (o * t2) / n)); });
+        p.needsUpdate = true;
+      }
+      sign.visible = !!next && ss > -7;
+      if (next) { paint(next); sign.position.set(cx(ss) + 9, 0, -ss); sign.rotation.y = -Math.atan(dx(ss)) - 0.14; }
       // 바다
       sea.visible = Math.abs(coast) > 0.05;
       sea.position.x = Math.sign(coast) * (mix(150, 19, clamp(Math.abs(coast) * 1.4, 0, 1)) + 200); sea.position.z = -200;
@@ -346,10 +387,12 @@ function rideScene(relief) {
       clouds.forEach((g, k) => { g.position.x = ((((k * 74 - m * 1.2 - bend * df(D) * 60) % 444) + 444) % 444) - 222; });
       // 자동차와 카메라. 굽은 길에서는 화면도 함께 기운다.
       const pull = calm ? 0 : clamp(bend * ddf(D) * 60, -1, 1);
-      car.position.set(1.8, 0, 0); car.rotation.set(0, -bend * ddf(D) * 5, -pull * 0.07);
+      // 쉬기로 고른 곳이면 옆길로 빠진다
+      const out = rest && next.stop ? aside(-ns) : 0, yaw = rest && next.stop ? (aside(-ns + 0.5) - aside(-ns - 0.5)) : 0;
+      car.position.set(1.8 + out, 0, 0); car.rotation.set(0, -bend * ddf(D) * 5 - Math.atan(yaw), -pull * 0.07);
       cam.aspect = w / h; cam.fov = w < h * 1.15 ? 52 : 40; cam.setViewOffset(w, h, 0, h * 0.075, w, h);
-      cam.position.set(0.9 - pull * 1.1, 5.2, 14.5);
-      cam.lookAt(1.2 + bend * (f(D + 24) - f(D) - df(D) * 24) * 0.35, 1.6, -14);
+      cam.position.set(0.9 - pull * 1.1 + out * 0.8, 5.2 + out * 0.08, 14.5);
+      cam.lookAt(1.2 + out * 0.95 + bend * (f(D + 24) - f(D) - df(D) * 24) * 0.35, 1.6, -14);
       cam.rotateZ(pull * 0.075);
       cam.updateProjectionMatrix();
     },
@@ -387,11 +430,12 @@ export async function createStage(box, canvas, tags) {
     three.clear();
     if (mode === 'map') {
       if (stale) { map.setRoute(route); stale = false; }
-      map.place(m, w, h, 58, w < 520 ? 96 : 30);
+      map.place(m, w, h, 34, 46);
       three.render(map.scene, map.cam); three.clearDepth(); three.render(map.over, map.cam);
-      // 위쪽에 있는 곳은 이름을 위에, 아래쪽은 아래에 붙인다
+      // 위쪽에 있는 곳은 이름을 위에, 아래쪽은 아래에 붙인다. 아래 단추에 가리면 옆에 붙인다.
       const at2 = map.spots(w, h);
-      at2.forEach(([x, y], i) => { const t = tags[i], half = t.offsetWidth / 2 + 8, above = y < at2[1 - i][1] || (y === at2[1 - i][1] && i); t.style.transform = `translate(${clamp(x, half, w - half).toFixed(1)}px, ${(y + (above ? -14 : 12)).toFixed(1)}px) translate(-50%, ${above ? '-100%' : '0'})`; });
+      at2.forEach(([x, y], i) => { const t = tags[i], half = t.offsetWidth / 2 + 8, other = at2[1 - i], above = y < other[1] || (y === other[1] && i); const beside = !above && y + 12 + t.offsetHeight > h - 66 && (x - half < 186 || x + half > w - 134), X = beside ? x + (x >= other[0] ? 1 : -1) * (half + 6) : x;
+        t.style.transform = `translate(${clamp(X, half, w - half).toFixed(1)}px, ${(beside ? Math.min(y, h - 68 - t.offsetHeight / 2) : y + (above ? -14 : 12)).toFixed(1)}px) translate(-50%, ${beside ? '-50%' : above ? '-100%' : '0'})`; });
     } else { ride.place(m, w, h, sk, calm.matches); three.render(ride.scene, ride.cam); }
   }
   const ask = () => { if (!wait) wait = requestAnimationFrame(draw); };
