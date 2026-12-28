@@ -3,6 +3,24 @@
 // tools/places.json 의 site 에 공개 주소를 적으면 canonical, og:url, sitemap.xml 도 만든다.
 const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시에 출발, 7시간 잔 사람
 
+// 질문마다 AI가 추천한 곳과 그 길. 공유 그림(share.js)도 같은 것을 쓴다.
+function asksOf({ conf, said, data }) {
+  return Object.entries(conf.pages).filter(([slug]) => said.questions[slug]).map(([slug, file]) => {
+    const q = said.questions[slug], label = conf.questions[slug];
+    // 그 질문의 답 2편 이상이 추천한 곳. 편한 길부터 적는다.
+    const spots = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id]).map(([id, n]) => {
+      const from = data.places[id].jeju ? 'jeju' : 'seoul', r = (data.routes[`${from}-${id}`] || [])[0];
+      if (!r) return null;
+      const s = Engine.strain(r, WHO);
+      return { id, n, from, min: r.min, s, all: s.drive + s.side, name: data.places[id].name };
+    }).filter(Boolean).sort((a, b) => (a.from === 'jeju') - (b.from === 'jeju') || a.all - b.all || a.min - b.min);
+    const near = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id] && !spots.some((s) => s.id === id)).map(([id]) => data.places[id].name);
+    return { slug, file, label, q, spots, near };
+  }).filter((a) => a.spots.length);
+}
+// 첫 화면이 처음 보여 줄 길. 그 주에 지리산이 추천되지 않았으면 맨 앞에 나온 곳으로 한다.
+const startOf = ({ said, data }) => ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]);
+
 function makePages({ template, conf, said, data }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
@@ -15,18 +33,7 @@ function makePages({ template, conf, said, data }) {
     return html.replace(re, (_, a, b) => `${a}${body}${b}`);
   };
 
-  const asks = Object.entries(conf.pages).filter(([slug]) => said.questions[slug]).map(([slug, file]) => {
-    const q = said.questions[slug], label = conf.questions[slug];
-    // 그 질문의 답 2편 이상이 추천한 곳. 편한 길부터 적는다.
-    const spots = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id]).map(([id, n]) => {
-      const from = data.places[id].jeju ? 'jeju' : 'seoul', r = (data.routes[`${from}-${id}`] || [])[0];
-      if (!r) return null;
-      const s = Engine.strain(r, WHO);
-      return { id, n, from, min: r.min, s, all: s.drive + s.side, name: data.places[id].name };
-    }).filter(Boolean).sort((a, b) => (a.from === 'jeju') - (b.from === 'jeju') || a.all - b.all || a.min - b.min);
-    const near = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id] && !spots.some((s) => s.id === id)).map(([id]) => data.places[id].name);
-    return { slug, file, label, q, spots, near };
-  }).filter((a) => a.spots.length);
+  const asks = asksOf({ conf, said, data });
 
   const row = (a, s) => {
     const care = [s.s.drive && `졸음 ${dur(s.s.drive)}`, s.s.side && `멀미 ${dur(s.s.side)}`].filter(Boolean);
@@ -45,14 +52,21 @@ function makePages({ template, conf, said, data }) {
       <li><a href="${dir}${a.file}.html"><span><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></span></a></li>`).join('')}
     </ul>
   `;
-  const head = (html, title, desc, path) => html
+  // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
+  const pic = (path, name) => `${conf.site ? site : path.includes('/') ? '../' : ''}og/${name}.png?v=${said.week}`;
+  const head = (html, title, desc, path, name) => html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(desc)}">`)
     .replace(/<!--share-->[\s\S]*?<!--\/share-->/, () => `<!--share-->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="꾸벅꿀렁">
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">${conf.site ? `
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(pic(path, name))}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(title.split(' | ')[0])}. 서울에서 가는 길의 졸음 선과 멀미 선">
+<meta name="twitter:card" content="summary_large_image">${conf.site ? `
 <link rel="canonical" href="${esc(site + path)}">
 <meta property="og:url" content="${esc(site + path)}">` : ''}
 <!--/share-->`);
@@ -60,17 +74,16 @@ function makePages({ template, conf, said, data }) {
   const say = (html, id, from) => html.replace(/(<h2 id="say"[^>]*>)[^<]*/, (_, a) => `${a}${esc(`${data.origins[from]}에서 ${data.places[id].name}까지 ${dur(data.routes[`${from}-${id}`][0].min)}`)}`);
 
   const out = {};
-  let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸리고 어디서 멀미할까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간과 멀미하기 쉬운 구간을 출발 전에 봅니다.', '');
+  let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸리고 어디서 멀미할까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간과 멀미하기 쉬운 구간을 출발 전에 봅니다.', '', 'home');
   home = put(home, 'asks', askList(null, 'q/'));
-  // 처음 보여 줄 길. 그 주에 지리산이 추천되지 않았으면 맨 앞에 나온 곳으로 한다.
-  const start = ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]);
+  const start = startOf({ said, data });
   home = say(home, start, 'seoul').replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
     const title = `${a.label} 가는 길, 어디가 편할까`, land = a.spots.filter((s) => s.from === 'seoul');
     const first = [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 가장 많이 추천된 곳
-    let h = head(template, `${title} | 꾸벅꿀렁`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`);
+    let h = head(template, `${title} | 꾸벅꿀렁`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
     h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${first.id}">`)
       .replace('href="style.css"', 'href="../style.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
     h = put(h, 'top', `

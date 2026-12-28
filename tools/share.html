@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>공유 그림 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>body { margin: 20px; background: #ccc; } img { display: block; width: 600px; max-width: 100%; margin-bottom: 20px; }</style>
+</head>
+<body>
+<script src="../engine.js"></script>
+<script src="pages.js"></script>
+<script src="share.js"></script>
+<script>
+  shares().then((list) => {
+    for (const s of list) { const i = new Image(); i.id = s.file; i.src = s.src; document.body.append(i); }
+    document.documentElement.dataset.done = list.length;
+  }).catch((e) => { document.documentElement.dataset.error = e.message; });
+</script>
+</body>
+</html>

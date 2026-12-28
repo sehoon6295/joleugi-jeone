@@ -60,17 +60,27 @@ powershell -ExecutionPolicy Bypass -File tools/genrank.ps1
 
 ### 매주 자동 갱신
 
-GenRank는 일요일에 답을 새로 잽니다. `.github/workflows/weekly.yml`이 월요일과 수요일 오전 9시 17분(한국 시각)에 답을 받고 질문별 페이지까지 다시 만들어 올립니다. 깃허브가 붐비면 늦어질 수 있습니다. 달라진 것이 없으면 올리지 않고, 실패하면 지난주 자료가 그대로 남습니다.
+GenRank는 일요일에 답을 새로 잽니다. `.github/workflows/weekly.yml`이 월요일과 수요일 오전 9시 17분(한국 시각)에 답을 받고 질문별 페이지와 공유 그림까지 다시 만들어 올립니다. 깃허브가 붐비면 늦어질 수 있습니다. 달라진 것이 없으면 올리지 않고, 실패하면 지난주 자료가 그대로 남습니다.
 
 - 저장소의 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`가 있어야 합니다.
-- 바로 돌려 보려면 Actions > weekly > Run workflow를 누릅니다.
+- 바로 돌려 보려면 Actions > weekly > Run workflow를 누릅니다. edraw를 켜면 달라진 것이 없어도 공유 그림을 다시 그립니다.
 - 목록에 없는 새 이름을 답 2편 이상이 추천하면 실행 기록에 경고로 남깁니다.
 
 ### 질문별 페이지 다시 만들기
 
 AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `pages()`를 부릅니다. `index.html`을 틀로 써서 `q/*.html`과 첫 화면의 질문 목록을 다시 씁니다. Node.js가 있으면 `node tools/pages-node.cjs`로도 됩니다. `index.html`에서 `<!--top-->`, `<!--picks-->`, `<!--asks-->`, `<!--share-->` 사이와 제목, 설명은 이 도구가 채웁니다. 목록의 시간은 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다.
 
-`tools/places.json`의 `site`에 공개 주소를 적으면 canonical, og:url, `sitemap.xml`도 만듭니다. 지금은 비어 있습니다.
+### 공유 그림 다시 그리기
+
+페이지를 다시 만든 뒤에 돌립니다. 크롬이나 엣지가 있어야 합니다. 화면 없이 열어 `og/*.png` 8장을 그립니다. 그래프는 그 질문에서 조심할 시간이 가장 긴 길을 앱과 같은 계산으로 그린 것입니다. 미리 보려면 `/tools/share.html`을 엽니다.
+
+```
+powershell -ExecutionPolicy Bypass -File tools/share.ps1
+```
+
+### 공개 주소
+
+`tools/places.json`의 `site`에 공개 주소를 적으면 canonical, og:url, `sitemap.xml`도 만들고, 공유 그림 주소도 전체 주소로 적습니다. 카카오톡 같은 곳은 전체 주소여야 그림을 가져갑니다. 지금은 비어 있습니다.
 
 ### 저장하는 것
 
@@ -83,6 +93,7 @@ AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜
 | `index.html`, `style.css`, `app.js` | 화면 |
 | `scene.js` | 입체 장면(가는 길, 지도, 도착지) |
 | `q/` | 질문별 페이지(`tools/pages.js`가 만듦) |
+| `og/` | 링크를 공유할 때 뜨는 그림(`tools/share.js`가 그림) |
 | `engine.js` | 멀미, 졸음, 단조로움, 쉴 곳 계산. 앱과 페이지 만들기가 함께 씀 |
 | `data/` | 미리 계산한 길과 길 모양, 전국 쉴 곳, 땅 높이, 도착지 모습(`spot-*.json`) |
 | `tools/` | 자료 만들기, 로컬 서버 |

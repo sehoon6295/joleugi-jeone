@@ -8,6 +8,11 @@ on:
     - cron: '17 0 * * 1' # 월요일 오전 9시 17분(한국)
     - cron: '17 0 * * 3' # 수요일 오전 9시 17분(한국)
   workflow_dispatch:
+    inputs:
+      redraw:
+        description: Redraw the link preview images even if nothing changed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,10 +42,25 @@ jobs:
         shell: powershell
         run: node tools/pages-node.cjs
 
+      # 같은 그림도 컴퓨터마다 조금 다르게 저장되므로, 글이 바뀐 주에만 다시 그린다.
+      # 그림이 실패해도 새 답과 페이지는 올린다.
+      - name: Draw the link preview images
+        shell: powershell
+        env:
+          REDRAW: ${{ inputs.redraw }}
+        run: |
+          git add data/genrank.json index.html q
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0 -and $env:REDRAW -ne 'true') { 'Nothing new.'; exit 0 }
+          $log = @(& ./tools/share.ps1)
+          $log
+          if ($LASTEXITCODE -ne 0) { "::warning::Link preview images were not redrawn. $log" }
+          exit 0
+
       - name: Save if anything changed
         shell: powershell
         run: |
-          git add data/genrank.json index.html q
+          git add data/genrank.json index.html q og
           if (Test-Path sitemap.xml) { git add sitemap.xml }
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { 'Nothing new.'; exit 0 }
