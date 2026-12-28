@@ -64,60 +64,57 @@
 
   const cleanName = (s) => s.replace(/\s*[A-Za-z][A-Za-z\s]*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+\S+\s*방[향면]$/, '').replace(/\s+/g, '').replace(/(쉼터|휴게소)방향$/, '$1');
 
-  // 휴게소 한가운데를 지도 앱에 넘기면 뒤쪽 마을길로 안내하기도 한다. 달리던 길에서 25m 안쪽으로 당겨 그 길에서 바로 들어가게 한다.
-  // 그래도 옆길에 붙는 곳(rests.json 네 번째 칸이 1)은 달리던 길 바로 위로 옮긴다.
-  function roadside(g, at, p, far) {
-    const k = Math.cos(rad(p[1]));
-    let best = 1e9, c = p;
-    for (let i = Math.max(0, at - 3); i < Math.min(g.length - 1, at + 3); i++) {
-      const [x, y] = g[i], ax = (g[i + 1][0] - x) * k, ay = g[i + 1][1] - y;
-      const w = clamp((ax * (p[0] - x) * k + ay * (p[1] - y)) / (ax * ax + ay * ay || 1), 0, 1);
-      const q = [x + (ax * w) / k, y + ay * w], d = dist(q, p);
-      if (d < best) { best = d; c = q; }
-    }
-    const w = Math.min(1, far / (best || 1));
-    return [c[0] + (p[0] - c[0]) * w, c[1] + (p[1] - c[1]) * w];
+  // 점 p에서 선분 a-b에 내린 자리: 거리(m), 선분 위 비율, 좌표
+  function foot(a, b, p) {
+    const k = Math.cos(rad(p[1])), ax = (b[0] - a[0]) * k, ay = b[1] - a[1];
+    const w = clamp((ax * (p[0] - a[0]) * k + ay * (p[1] - a[1])) / (ax * ax + ay * ay || 1), 0, 1);
+    const q = [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w];
+    return { d: dist(q, p), w, q };
   }
 
-  function roadName(route, sec) {
-    let t = 0;
-    for (const s of route.legs[0].steps) { t += s.duration; if (t > sec) return s.name || s.ref || ''; }
-    return '';
+  // 휴게소 한가운데를 지도 앱에 넘기면 뒤쪽 마을길로 안내하기도 한다. 그런 곳은 달리던 길에서 far m 안쪽으로 당겨 그 길에서 바로 들어가게 한다.
+  const pull = (q, p, d, far) => { const w = Math.min(1, far / (d || 1)); return [q[0] + (p[0] - q[0]) * w, q[1] + (p[1] - q[1]) * w]; };
+
+  // 그때 고속도로를 달리는지. 나들목·분기점처럼 이름이 없는 곳은 앞뒤 길이 모두 고속도로일 때만 그렇다고 본다. (55번 도로 = 중앙고속도로 대구-부산)
+  function onHighway(route, sec) {
+    const names = route.legs[0].steps.map((s) => s.name || s.ref || ''), fast = (n) => /고속|^55번 도로/.test(n || '');
+    let t = 0, i = 0;
+    for (; i < names.length - 1; i++) { t += route.legs[0].steps[i].duration; if (t > sec) break; }
+    return names[i] ? fast(names[i]) : fast(names.slice(0, i).reverse().find(Boolean)) && fast(names.slice(i).find(Boolean));
   }
 
-  // 진행 방향 오른쪽, 300m 안에 있는 휴게소·졸음쉼터만 남긴다.
+  // 진행 방향 오른쪽에 있는 휴게소·졸음쉼터만 남긴다. 고속도로에서는 300m, 다른 길에서는 130m 안(더 먼 것은 옆 고속도로의 쉼터이기 쉽다).
+  // rests.json 네 번째 칸(on) 1: 옆길에 붙지 않게 달리던 길 바로 위로 옮길 곳, 2: 국도변이라 고속도로에서 못 들어가는 곳, 3: 양쪽 방향에서 모두 들어가는 곳, 4: 한가운데 좌표로도 제대로 안내되는 곳
   function restsOn(route, rests, minutes) {
     const g = route.geometry.coordinates, du = route.legs[0].annotation.duration, t = [0];
     for (const d of du) t.push(t[t.length - 1] + d);
-    const found = [], dropped = [];
+    const found = [], dropped = [], out = (a, b, x, m) => (a < x - m && b < x - m) || (a > x + m && b > x + m);
     for (const r of rests) {
-      let best = 1e9, at = 0;
-      for (let i = 0; i < g.length; i++) {
-        if (Math.abs(g[i][1] - r.p[1]) > 0.004 || Math.abs(g[i][0] - r.p[0]) > 0.005) continue;
-        const d = dist(g[i], r.p);
-        if (d < best) { best = d; at = i; }
+      let f = { d: 1e9 }, at = 0;
+      for (let i = 0; i < g.length - 1; i++) {
+        if (out(g[i][1], g[i + 1][1], r.p[1], 0.004) || out(g[i][0], g[i + 1][0], r.p[0], 0.005)) continue;
+        const v = foot(g[i], g[i + 1], r.p);
+        if (v.d < f.d) { f = v; at = i; }
       }
-      if (best > 300) continue;
-      const a = g[Math.max(0, at - 2)], b = g[Math.min(g.length - 1, at + 2)];
-      const hx = (b[0] - a[0]) * Math.cos(rad(a[1])), hy = b[1] - a[1];
-      const dx = (r.p[0] - g[at][0]) * Math.cos(rad(a[1])), dy = r.p[1] - g[at][1];
-      const min = Math.round(t[at] / 60), row = { min, raw: r.n, name: cleanName(r.n), p: roadside(g, at, r.p, r.on === 1 ? 2 : 25) };
-      if (min < 5 || min > minutes - 5) continue;
-      if (r.on === 2 && /고속도로/.test(roadName(route, t[at]))) continue; // 옆 국도의 휴게소라 고속도로에서는 들어갈 수 없다
-      (hx * dy - hy * dx < 0 ? found : dropped).push(row);
+      if (f.d > 300) continue;
+      const sec = t[at] + (du[at] || 0) * f.w, min = Math.round(sec / 60), fast = onHighway(route, sec);
+      if (min < 5 || min > minutes - 5 || (fast ? r.on === 2 : f.d > 130)) continue;
+      const long = dist(g[at], g[at + 1]) > 50, a = g[long ? at : Math.max(0, at - 2)], b = g[long ? at + 1 : Math.min(g.length - 1, at + 2)];
+      const right = (b[0] - a[0]) * (r.p[1] - f.q[1]) - (b[1] - a[1]) * (r.p[0] - f.q[0]) < 0;
+      (right || r.on === 3 ? found : dropped).push({ min, d: f.d, raw: r.n, name: cleanName(r.n), p: pull(f.q, r.p, f.d, r.on === 1 ? 2 : r.on > 2 ? f.d : 25) });
     }
     found.sort((a, b) => a.min - b.min);
     const seen = new Set();
     const kept = thin(found.filter((r) => !seen.has(r.name) && seen.add(r.name)));
     return { kept, dropped };
   }
-  // 1분 안에 붙어 있는 것은 같은 자리로 보고 하나만 남긴다(뒤쪽, 같은 시각이면 긴 이름).
+  // 1분 안에 붙어 있는 것은 같은 자리로 보고 하나만 남긴다(달리는 길에서 더 가까운 쪽).
   function thin(list) {
     const out = [];
     for (const r of list) {
       const l = out[out.length - 1];
       if (!l || r.min - l.min > 1) out.push(r);
-      else if (r.min > l.min || r.name.length > l.name.length) out[out.length - 1] = r;
+      else if (r.d < l.d) out[out.length - 1] = r;
     }
     return out;
   }

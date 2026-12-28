@@ -38,7 +38,7 @@ async function getRests() {
   return rests;
 }
 
-// 휴게소까지 새로 받으려면 build(true). 새로 받으면 rests.json 네 번째 칸은 사라진다. (1: 길 바로 위로 옮길 곳, 2: 국도변 휴게소라 고속도로에서 못 들어가는 곳).
+// 휴게소까지 새로 받으려면 build(true). 새로 받으면 rests.json 을 카카오맵과 맞춰 고친 내용(이름, 뺀 곳, 네 번째 칸)이 모두 사라진다. 네 번째 칸 뜻은 engine.js 의 restsOn 위에 있다.
 async function build(fresh) {
   const rests = fresh ? await getRests() : (await json('../data/rests.json')).map(([n, x, y, on]) => ({ n, p: [x, y], on }));
   const places = await getPlaces();
