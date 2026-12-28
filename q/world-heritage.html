@@ -47,6 +47,7 @@
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음</dt><dd id="sumdrive"></dd></div>
       <div><dt><i class="side"></i>멀미</dt><dd id="sumside"></dd></div>
+      <div id="sumrest" hidden><dt><i class="rest"></i>쉴 곳</dt><dd><b id="restnames"></b> <a href="#near">바꾸기</a></dd></div>
     </dl>
     <div id="mate" hidden>
       <h3 id="mateh"></h3>
@@ -65,7 +66,7 @@
     <label class="hide" for="pos">길 위의 위치</label>
     <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
     <div id="scene"></div>
-    <p class="key"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span><span class="tip">자동차를 끌어 미리 가 보세요</span></p>
+    <p class="key"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span><span id="keyplain" hidden><i class="dots"></i>쉬지 않을 때 졸음</span><span class="tip">자동차를 끌어 미리 가 보세요</span></p>
   </section>
 
   <section id="alt" hidden>
@@ -73,11 +74,11 @@
     <button type="button" id="altbtn"></button>
   </section>
 
-  <section class="near">
-    <h3>쉬어 가기 좋은 곳</h3>
+  <section class="near" id="near">
+    <h3 id="resth">쉬어 가기 좋은 곳</h3>
     <p id="restmsg"></p>
     <ul id="rests"></ul>
-    <button type="button" id="more" aria-expanded="false" hidden></button>
+    <div id="restbtns"><button type="button" id="more" aria-expanded="false" hidden></button><button type="button" id="auto" hidden></button></div>
     <p id="pill" hidden>먹는 멀미약은 보통 타기 30분에서 1시간 전에 먹습니다.</p>
     <div id="go"><p id="gomsg"></p><a id="golink" target="_blank" rel="noopener">카카오맵에서 열기</a></div>
   </section>

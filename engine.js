@@ -235,5 +235,27 @@
   // 쉬지 않고 갈 때 조심할 시간(분)
   const strain = (r, who) => ({ drive: total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5)), side: total(long(sway(r), bigCut, 3)) });
 
-  global.Engine = { analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
+  // 졸리기 전에 쉬어 갈 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 쉴 곳을 고르고, 없으면 구간 안의 첫 쉴 곳을 고른다.
+  // 쉴 곳끼리는 60분 이상 떼고, 쉬고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
+  const GAP = 60, VIA = 5;
+  function plan(r, who, picked = []) {
+    const R = r.rests.map((x) => x[0]), out = [];
+    while (picked.length + out.length < VIA) {
+      const taken = [...picked, ...out], hard = long(drowsy(r, { ...who, at: new Set(taken) }), drowsyCut, 5);
+      const free = R.filter((x) => x >= 20 && taken.every((t) => Math.abs(t - x) >= GAP));
+      // x에서 쉬고 나서 다음 쉴 곳까지 남은 졸린 시간
+      const after = (x) => { const to = Math.min(...taken.filter((t) => t > x)); return hard.reduce((n, s) => n + Math.max(0, Math.min(s.b, to) - Math.max(s.a, x)), 0); };
+      let at;
+      for (const s of hard) {
+        const last = Math.max(0, ...taken.filter((t) => t <= s.a));
+        at = [free.filter((x) => x > last && x <= s.a).pop(), free.find((x) => x > s.a && x < s.b)].find((x) => x !== undefined && after(x) >= 5);
+        if (at !== undefined) break;
+      }
+      if (at === undefined) break;
+      out.push(at);
+    }
+    return out.sort((a, b) => a - b);
+  }
+
+  global.Engine = { plan, VIA, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
 })(window);

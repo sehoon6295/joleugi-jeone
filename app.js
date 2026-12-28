@@ -8,6 +8,7 @@
 
   let data, said = null, route, sleep = 7, wake = null, alt = 0, showAll = false;
   const stops = new Set();
+  let auto = true; // 쉴 곳을 앱이 골라 담는 중인지. 직접 넣거나 빼면 그 뒤로는 고른 대로 둔다
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
   const depMin = () => { const [h, m] = ($('dep').value || '09:00').split(':').map(Number); return h * 60 + m; };
@@ -70,6 +71,9 @@
     W = Math.max(280, $('scene').clientWidth);
     bays = pickBays();
     view = { l, h, drive: soft(l.drive, drowsyCut), side: soft(l.side, bigCut) };
+    // 쉴 곳을 골랐으면 쉬지 않을 때의 졸음 선을 점선으로 겹쳐, 쉬면 얼마나 내려가는지 보여 준다
+    const first = noGo() || !stops.size ? route.min : Math.max(0, Math.min(...stops) - 1), plain = first < route.min - 1 ? `<path d="${path(soft(drowsyLine(route, new Set()), drowsyCut), first)}" stroke="var(--drive)" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>` : '';
+    $('keyplain').hidden = !plain;
     // 온 길은 옅게, 조심할 구간만 진하게 그린다
     const draw = (k) => `<g stroke="var(--${k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path(view[k])}" stroke-width="2.5" opacity=".5"/>${h[k].map((s) => `<path d="${path(view[k], s.a, s.b)}L${X(s.b - 1).toFixed(1)} ${BASE}L${X(s.a).toFixed(1)} ${BASE}Z" fill="var(--${k})" stroke="none" opacity=".12"/><path d="${path(view[k], s.a, s.b)}" stroke-width="4.5"/>`).join('')}</g>`;
     const spot = ([m, name]) => { const x = X(m).toFixed(1); return stops.has(m)
@@ -80,7 +84,7 @@
     const wide = innerWidth > W + 40;
     $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}. 졸음 ${$('sumdrive').textContent}. 멀미 ${$('sumside').textContent}">
       <line x1="${L}" x2="${W - L}" y1="${BASE}" y2="${BASE}" stroke="var(--line)"/>
-      ${draw('drive')}${draw('side')}
+      ${plain}${draw('drive')}${draw('side')}
       <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${wide ? 9 : 0}" fill="var(--road)"/>
       <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="12 10"/>
       ${order}
@@ -227,38 +231,32 @@
     const when = (x) => [`${clock(x[0].a)}부터 조심`, `${x.length > 1 ? '모두 ' : ''}${dur(total(x))}`];
     if (sleep < TOO_LITTLE) put('sumdrive', '오늘은 운전하지 마세요', '잠 부족');
     else if (upTooLong()) put('sumdrive', '자고 출발하세요', '깬 지 20시간 넘어요');
-    else put('sumdrive', ...(h.drive.length ? when(h.drive) : ['괜찮아요', stops.size ? '쉬어 가면 덜 졸려요' : '많이 졸리기 전에 도착해요']));
+    else {
+      const plain = stops.size ? strain(route).drive : 0, left = total(h.drive); // 쉬지 않을 때와 쉴 때
+      put('sumdrive', ...(plain ? [left ? `쉬어 가도 ${dur(left)} 조심` : '쉬어 가면 괜찮아요', `그냥 가면 ${dur(plain)}${left ? '' : ' 조심'}`] : h.drive.length ? when(h.drive) : ['괜찮아요', '많이 졸리기 전에 도착해요']));
+    }
+    const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]);
+    $('sumrest').hidden = !names.length;
+    $('restnames').textContent = names.length > 2 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
     put('sumside', ...(h.side.length ? when(h.side) : ['괜찮아요', some >= 5 ? `조금 굽은 길만 ${dur(some)}` : '크게 흔들리는 곳이 없어요']));
   }
   // 멀미: 첫 고비 전 마지막 쉴 곳
   function beforeSway(h) { return h.side.length ? route.rests.map((r) => r[0]).filter((r) => r <= h.side[0].a).pop() : undefined; }
-  // 졸음: 추천대로 쉬었다고 치고, 다음에 졸리기 시작하는 때를 찾아 그 앞 쉴 곳을 고른다.
-  function beforeDrowsy() {
-    if (noGo()) return []; // 쉬어 가는 것으로 풀 수 없으니 쉴 곳을 권하지 않는다
-    const R = route.rests.map((r) => r[0]), out = [];
-    for (;;) {
-      const taken = new Set([...stops, ...out]); // 이미 고른 쉴 곳도 함께 셈한다
-      let at;
-      for (const next of long(drowsyLine(route, taken), drowsyCut, 5)) {
-        const last = Math.max(0, ...[...taken].filter((r) => r <= next.a));
-        at = R.filter((r) => r > last + 20 && r <= next.a).pop() ?? R.find((r) => r > Math.max(last + 20, next.a) && r < next.b && !taken.has(r));
-        if (at !== undefined) break;
-      }
-      if (at === undefined) return out;
-      out.push(at);
-    }
-  }
+  // 졸음: 수면 시간과 출발 시각에 맞춰 졸리기 전에 쉴 곳을 고른다. 쉬어 가는 것으로 풀 수 없을 때는 고르지 않는다.
+  const planned = (picked = []) => (noGo() ? [] : Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, picked));
   // 추천한 곳에서 모두 쉬어도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
     return n ? ` 다 쉬어도 졸리기 쉬운 구간이 ${dur(n)} 남으니, ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.` : '';
   }
   function drawRests(h) {
-    const nap = beforeDrowsy(), sway = beforeSway(h), good = new Set([...nap, ...(sway === undefined ? [] : [sway])]), box = $('rests');
+    const best = planned(), nap = auto ? best : planned([...stops]), sway = beforeSway(h), good = new Set([...nap, ...(sway === undefined ? [] : [sway])]), box = $('rests');
     const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
     const any = h.drive.length || h.side.length;
-    $('restmsg').textContent = !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
+    $('resth').textContent = auto && stops.size ? `쉴 곳 ${stops.size}곳을 담았어요` : '쉬어 가기 좋은 곳';
+    $('restmsg').textContent = auto && stops.size ? `${sleep}시간 잤을 때에 맞춰, 15분씩 쉬는 것으로 골랐어요. 눌러서 빼거나 바꿀 수 있어요.${leftover(nap)}`
+      : !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
       : sleep < TOO_LITTLE ? '잠이 너무 모자라면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
       : upTooLong() ? '너무 오래 깨어 있으면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
       : (good.size || stops.size ? '고르면 15분 쉬는 것으로 계산해 졸음 선이 내려가요.' : any ? '조심할 구간 앞에 알맞은 쉴 곳이 없어요. 출발 전에 쉬고 가세요.' : '꼭 쉬지 않아도 되지만, 졸리면 바로 쉬세요.') + leftover(nap);
@@ -271,7 +269,7 @@
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
       const why = [];
-      if (nap.includes(m)) why.push('졸리기 전에 쉬기 좋아요');
+      if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 쉬기 좋아요' : '졸릴 때라 쉬어 가야 해요');
       if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
       b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '쉬어 감' : '쉬기';
@@ -279,6 +277,7 @@
         // 달리는 중이고 아직 멀었으면 그대로 달려서 들른다. 아니면 그곳을 바로 보여 준다.
         const go = run && ahead(m) > EXIT;
         if (!go) { halt(); back(); }
+        auto = false;
         if (on) stops.delete(m); else { stops.add(m); if (!go) cur = m; }
         render();
       };
@@ -289,10 +288,12 @@
     more.hidden = !showAll && route.rests.length <= list.length;
     more.textContent = showAll ? '추천한 곳만 보기' : `쉴 곳 ${route.rests.length}곳 모두 보기`;
     more.setAttribute('aria-expanded', showAll);
+    $('auto').hidden = !best.length || (!auto && best.length === stops.size && best.every((m) => stops.has(m)));
+    $('auto').textContent = auto ? '모두 빼기' : '추천대로 다시 담기';
     drawGo();
   }
   // 고른 쉴 곳을 경유지로 담아 카카오맵 길찾기를 연다. 키는 필요 없고, 앱이 없으면 웹으로 열린다. 경유지는 5곳까지 받는다.
-  const VIA = 5;
+  const VIA = Engine.VIA;
   function drawGo() {
     const from = $('from').value, to = data.places[$('to').value], at = from === 'here' ? here && here.at : (data.starts || {})[from];
     $('go').hidden = !at;
@@ -300,6 +301,7 @@
     const picked = route.rests.filter((r) => stops.has(r[0]) && r.length > 3), via = picked.slice(0, VIA);
     const spot = (name, [x, y]) => `${encodeURIComponent(name.replace(/[,/]/g, ' '))},${y},${x}`;
     $('golink').href = `https://map.kakao.com/link/by/car/${[spot(from === 'here' ? '출발' : data.origins[from], at), ...via.map((r) => spot(r[1], [r[2], r[3]])), spot(to.name, to.at)].join('/')}`;
+    $('golink').textContent = via.length ? `쉴 곳 ${via.length}곳 담아 카카오맵에서 열기` : '카카오맵에서 열기';
     const names = via.length > 2 ? `${via[0][1]} 등 ${via.length}곳` : via.map((r) => r[1]).join(', ');
     $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${to.name}까지 가는 길을 엽니다.` : `쉴 곳을 고르면 들르는 길로 엽니다.`}${picked.length > VIA ? ` 들를 곳은 앞의 ${VIA}곳까지만 담겨요.` : ''} 길과 시간은 그때 교통 상황에 따라 다를 수 있어요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
   }
@@ -453,6 +455,7 @@
   }
 
   function render() {
+    if (auto) { stops.clear(); planned().forEach((m) => stops.add(m)); }
     const l = lines(), h = hard(l);
     const early = Math.round(debt(sleep) / 5) * 5;
     $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
@@ -461,6 +464,7 @@
       : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸리고, 졸음도 더 빨리 쌓여요.`
       : sleep < 7 ? `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발하고, 졸음도 더 빨리 쌓여요.`
       : '10시간 이상은 7~9시간 잔 것과 같게 계산해요. 사고 연구에서 뚜렷한 차이가 없었어요.';
+    if (auto && stops.size && sleep < 7) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 쉬어 갈' : '그래서 쉬어 갈'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     if (wake === null) $('wake').value = `${String(Math.floor(wakeMin() / 60)).padStart(2, '0')}:${String(wakeMin() % 60).padStart(2, '0')}`;
     const up = upAt(), woke = `${hm(wakeMin())}에 일어났다면`;
@@ -473,7 +477,7 @@
     drawSummary(l, h); drawMate(); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
   }
   function pickRoute(i) {
-    alt = i; route = current()[i]; stops.clear(); showAll = false;
+    alt = i; route = current()[i]; stops.clear(); auto = true; showAll = false;
     $('pos').max = route.min - 1; cur = 0; halt();
     render();
   }
@@ -543,11 +547,12 @@
     };
     $('altbtn').onclick = () => pickRoute(1 - alt);
     $('more').onclick = () => { showAll = !showAll; render(); };
+    $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
     $('pos').oninput = () => { halt(); back(); cur = +$('pos').value; moveCar(); };
     $('play').onclick = play;
     for (const k of ['ride', 'map', 'end']) $(`v-${k}`).onclick = () => { if (k === 'end' && run) halt(); look(k); moveCar(); };
     $('sleep').onchange = () => { sleep = +$('sleep').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
-    $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
+    $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; auto = false; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;
     const drag = (e) => {
       const press = e.type === 'pointerdown';

@@ -53,6 +53,8 @@ button { cursor: pointer; }
 #sum i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 #sum .drive { background: var(--drive); }
 #sum .side { background: var(--side); }
+#sum .rest { background: var(--mark); }
+#sumrest a { font-size: 15px; color: var(--soft); white-space: nowrap; }
 #sum b { font-weight: 700; margin-right: 6px; }
 #sum span { color: var(--soft); }
 #mate { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; margin-top: 14px; padding: 14px 16px 12px; border-radius: 16px; background: var(--panel); }
@@ -97,6 +99,7 @@ button { cursor: pointer; }
 .key span { display: flex; align-items: center; gap: 6px; }
 .key .tip { margin-left: auto; }
 .key i { border-radius: 50%; background: var(--dot); width: 9px; height: 9px; }
+.key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
 [data-busy] #sum, [data-busy] #mate, [data-busy] #scene, [data-busy] #stage, [data-busy] .key, [data-busy] .near, [data-busy] #alt { opacity: .25; }
 
@@ -113,7 +116,8 @@ button { cursor: pointer; }
 #rests .n small { color: var(--soft); font-size: 13px; }
 #rests .s { font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 17px; background: var(--panel); }
 #rests button[aria-pressed="true"] .s { background: var(--mark); color: #1d2b22; }
-#more { min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+#restbtns { display: flex; flex-wrap: wrap; gap: 0 20px; }
+#more, #auto { min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
 #go { margin-top: 18px; }
 #go p { font-size: 14px; color: var(--soft); }
 #golink { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 10px; border-radius: 26px; text-decoration: none; }
