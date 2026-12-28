@@ -62,7 +62,9 @@ function makePages({ template, conf, said, data }) {
   const out = {};
   let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸리고 어디서 멀미할까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간과 멀미하기 쉬운 구간을 출발 전에 봅니다.', '');
   home = put(home, 'asks', askList(null, 'q/'));
-  if (said.places.jirisan) home = say(home, 'jirisan', 'seoul');
+  // 처음 보여 줄 길. 그 주에 지리산이 추천되지 않았으면 맨 앞에 나온 곳으로 한다.
+  const start = ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]);
+  home = say(home, start, 'seoul').replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
