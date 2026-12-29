@@ -217,6 +217,7 @@ i.drive { background: var(--drive); }
 :is(.list, #picklist) .care { font-size: 14px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 #fact { margin-top: 6px; font-size: 15px; line-height: 1.55; color: var(--soft); text-wrap: pretty; }
+#fact b { color: var(--ink); font-weight: 700; }
 #fact a { color: var(--ink); font-weight: 600; white-space: nowrap; }
 
 #picks, #asks { margin-top: 52px; }
