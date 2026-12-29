@@ -214,14 +214,28 @@
   const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
   // 자고 가면 나을 길을 그냥 가거나, 운전을 말리는 때에 달리면 졸린 구간에서 사고가 난다. 자리는 경고하려고 꾸민 것이다.
   // 졸리기 시작하고 4초쯤 달린 곳으로 하되, 옆길로 빠지는 데는 난간이 없으므로 피한다.
-  function findDoom() {
+  function doomFrom(from) {
     if (stops.size || !(noGo() || planned().length)) return null;
-    const sec = route.min / seconds(), last = route.min - 1 - 30 / pace(), s = view.h.drive.find((x) => Math.min(x.b, last) > cur + 2 * sec);
+    const sec = route.min / seconds(), last = route.min - 1 - 30 / pace(), s = view.h.drive.find((x) => Math.min(x.b, last) > from + 2 * sec);
     if (!s) return null;
-    const lo = Math.max(s.a, cur + 2 * sec), hi = Math.min(s.b, last), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
+    const lo = Math.max(s.a, from + 2 * sec), hi = Math.min(s.b, last), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
     // 옆길 바로 앞의 표지판도 사고를 가리므로 되도록 피한다
     const pick = (front) => Array.from({ length: Math.floor(hi - lo) + 1 }, (_, i) => lo + i).filter((m) => bays.every((b) => { const x = (b[0] - m) * pace(); return x < -EXIT || x > front; }) && Math.abs(m - want) < (front === EXIT ? 3 : 1.5) * sec).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
     return pick(EXIT + 35) ?? pick(EXIT) ?? want;
+  }
+  // 어디서 달리기 시작해도 사고 자리는 같다. 이미 지난 뒤라면 남은 길에서 다시 찾는다.
+  function findDoom() { const first = doomFrom(0); return first !== null && first > cur ? first : doomFrom(cur); }
+  // 손으로 자동차를 옮긴다. 사고 자리를 넘어가려고 하면 그 조금 앞에서부터 저절로 달려 사고가 난다.
+  let caught = false; // 끄는 중에 사고가 시작됐으면 손을 뗄 때까지 더 끌리지 않는다
+  function seek(m) {
+    if (caught) return;
+    const was = cur;
+    halt(); back();
+    const trap = doomFrom(0), edge = trap === null ? Infinity : trap - 32 / pace();
+    cur = Math.min(m, edge);
+    if (m <= edge || (m < was && was <= trap)) { moveCar(); return; } // 사고 뒤에 되돌아가는 것은 막지 않는다
+    caught = true;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !stage) { cur = doom = trap; crashed(); moveCar(); } else play();
   }
   const runup = () => Math.max(0, Math.round(view.h.drive[0].a - 45 / pace())); // 졸리기 조금 전
   function crashed() {
@@ -682,7 +696,7 @@
     $('pick').onclick = (e) => { if (e.target === $('pick')) $('pick').close(); }; // 창 바깥을 누르면 닫는다
     $('more').onclick = () => { showAll = !showAll; render(); };
     $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
-    $('pos').oninput = () => { halt(); back(); cur = +$('pos').value; moveCar(); };
+    $('pos').oninput = () => { if (!run) caught = false; seek(+$('pos').value); if (caught) $('pos').value = Math.round(cur); };
     $('play').onclick = play;
     $('withnap').onclick = () => compare(true);
     $('nonap').onclick = () => compare(false);
@@ -693,7 +707,7 @@
     let downX = 0;
     const drag = (e) => {
       const press = e.type === 'pointerdown';
-      if (press) { downX = e.clientX; $('scene').setPointerCapture(e.pointerId); }
+      if (press) { caught = false; downX = e.clientX; $('scene').setPointerCapture(e.pointerId); }
       else if (!(e.buttons & 1) || Math.abs(e.clientX - downX) < 5) return;
       const box = $('scene').getBoundingClientRect(), x = ((e.clientX - box.left) / box.width) * W;
       let m = Math.round(((x - L) / (W - 2 * L)) * (route.min - 1));
@@ -701,8 +715,7 @@
       const px = (r) => (Math.abs(X(r[0]) - x) * box.width) / W;
       const hit = press && [...route.rests].sort((a, b) => px(a) - px(b))[0];
       if (hit && px(hit) <= 12) m = hit[0];
-      halt(); back(); cur = m;
-      moveCar();
+      seek(m);
     };
     $('scene').addEventListener('pointerdown', drag);
     $('scene').addEventListener('pointermove', drag);
