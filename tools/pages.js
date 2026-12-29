@@ -7,7 +7,7 @@ const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시�
 function asksOf({ conf, said, data }) {
   return Object.entries(conf.pages).filter(([slug]) => said.questions[slug]).map(([slug, file]) => {
     const q = said.questions[slug], label = conf.questions[slug];
-    // 그 질문의 답 2편 이상이 추천한 곳. 졸음 짧은 길부터 적는다.
+    // 그 질문의 답 2편 이상이 추천한 곳. 졸음 짧은 목적지부터 적는다.
     const spots = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id]).map(([id, n]) => {
       const from = data.places[id].jeju ? 'jeju' : 'seoul', r = (data.routes[`${from}-${id}`] || [])[0];
       if (!r) return null;
@@ -57,7 +57,7 @@ function makePages({ template, conf, said, data }) {
     if (!a.closer && top.all - best.all >= 15) {
       const names = tops.map((s) => s.name), said = names.length === 2 ? `${josa(names[0], '과', '와')} ${names[1]}` : names.length > 3 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
       const far = a.spots.some((s) => s.from !== 'seoul' && s.n >= a.most); // 제주에도 그만큼 추천된 곳이 있으면 차로 가는 곳 중이라고 밝힌다
-      return `${far ? '서울에서 차로 가는 곳 중 ' : ''}AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 졸음이 가장 짧은 길은 ${esc(best.name)} 가는 길입니다. 졸리기 쉬운 시간이 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)}, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
+      return `${far ? '서울에서 차로 가는 곳 중 ' : ''}AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 ${esc(best.name)}입니다. 졸리기 쉬운 시간이 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)}, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
     }
     return `서울에서는 ${esc(best.name)}까지 가는 길이 졸음이 가장 짧습니다. ${esc(josa(worst.name, '은', '는'))} 졸리기 쉬운 시간이 ${dur(worst.all)}으로 가장 깁니다.`;
   };
@@ -75,11 +75,11 @@ function makePages({ template, conf, said, data }) {
   // 첫 화면 맨 위 한 문장: 서울에서 차로 가는 추천지 가운데 가는 길에 졸리기 쉬운 곳의 수와, 졸음을 말한 AI 답의 수
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
   const homeLine = () => (sleepy ? `
-  <p id="fact">서울에서 차로 가는 AI 추천지 ${drives.length}곳 중 <b>${sleepy}곳</b>은 가는 길에 졸리기 쉬운데, 그걸 말한 AI 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">가는 길 비교</a></p>
+  <p id="fact">서울에서 차로 가는 AI 추천지 ${drives.length}곳 중 <b>${sleepy}곳</b>은 가는 길에 졸리기 쉬운데, 그걸 말한 AI 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a></p>
   ` : '');
   // 질문 페이지 맨 위 한 문장: 가장 많이 추천된 곳과, 함께 추천된 졸음이 짧은 곳.
   const factLine = (a) => {
-    if (!a || !a.fact) return '\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 길부터 보기</a></p>\n  ';
+    if (!a || !a.fact) return '\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 순서로 보기</a></p>\n  ';
     const { top, to, same } = a.fact, d = Math.abs(top.min - to.min), both = `${esc(josa(top.name, '과', '와'))} ${esc(josa(to.name, '은', '는'))}`;
     const kind = '졸릴', gap = `가는 시간이 ${d ? `${dur(d)} 차이${same ? '인데' : '이고'}` : '같은데'}`;
     const care = to.all ? `${kind} 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `${kind} 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}, ${esc(josa(to.name, '은', '는'))} 없어요`;
@@ -100,7 +100,7 @@ function makePages({ template, conf, said, data }) {
         <p class="src">${source(a)}</p></li>`;
     };
     return `
-    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 길' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
+    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
     <p>AI에게 물은 질문 ${asks.length}개 중 ${other.length}개에, 많이 추천된 곳과 가는 시간이 비슷하면서 졸음은 짧은 곳이 있었습니다.</p>
     <ul class="pairs">${other.map(pair).join('')}
     </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
@@ -157,7 +157,7 @@ function makePages({ template, conf, said, data }) {
     h = link(put(h, 'fact', factLine(a)), a.slug);
     h = put(h, 'picks', `
   <section id="picks">
-    <h2>AI가 추천한 ${esc(a.label)}, 졸음 짧은 길부터</h2>
+    <h2>AI가 추천한 ${esc(a.label)}, 졸음 짧은 순서로</h2>
     <p>${lead(a)}${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
     </ul>

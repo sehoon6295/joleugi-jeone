@@ -600,7 +600,7 @@
     if (y < 0 || y > innerHeight * 0.6) $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 졸음 짧은 길부터 ----
+  // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 졸음 짧은 목적지부터 ----
   function pickList(g) {
     const now = $('to').value;
     const rows = [...g.children].map((o) => {
@@ -614,7 +614,7 @@
     rows.sort((a, b) => (known ? a.all - b.all || a.r.min - b.r.min : near ? a.km - b.km : 0));
     $('pickai').hidden = !ai;
     if (ai) { $('pickai').href = `https://www.genrank.com/ko-kr/q/${ai.slug}`; $('pickai').textContent = `GenRank.com “${ai.title}”`; }
-    $('pickhow').textContent = known ? `${ai ? '에서 추천한 곳. ' : ''}눈 붙이지 않고 갈 때 조심할 시간이 짧은 길부터예요.` : `${ai ? '에서 추천한 곳. ' : ''}${near ? '가까운 곳부터예요.' : ''}`;
+    $('pickhow').textContent = known ? `${ai ? '에서 추천한 곳. ' : ''}눈 붙이지 않고 갈 때 조심할 시간이 짧은 목적지부터예요.` : `${ai ? '에서 추천한 곳. ' : ''}${near ? '가까운 곳부터예요.' : ''}`;
     $('picklist').replaceChildren(...rows.map((x) => {
       const li = document.createElement('li'), b = document.createElement('button');
       const put = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; b.append(e); return e; };
