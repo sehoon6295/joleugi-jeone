@@ -202,23 +202,23 @@
     });
   }
   // 하루 중 더 졸린 때. 새벽 2시·아침 6시·오후 4시 무렵에 졸음 사고가 몰린다는 연구(Horne & Reyner 1995)를 따랐고,
-  // 높이는 임시값이다. 쉬어도 없어지지 않으므로 달린 시간과 따로 더한다.
+  // 높이는 임시값이다. 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
   const DAY = [[0, 0.24], [2, 0.36], [6, 0.36], [8, 0.06], [9, 0], [13, 0], [15, 0.15], [16, 0.15], [18, 0], [22, 0], [24, 0.24]];
   function dayPart(min) {
     const h = (((min % 1440) + 1440) % 1440) / 60, k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k];
     return x + ((y - x) * (h - a)) / (b - a);
   }
-  // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 쉬어 가는 곳
+  // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 눈 붙일 곳
   function drowsy(r, { dep, up, sleep, at = new Set() }) {
     let last = 0, rested = 0;
-    const short = (debt(sleep) / 150) * drowsyCut; // 모자란 잠은 쉬어도 없어지지 않는다
+    const short = (debt(sleep) / 150) * drowsyCut; // 모자란 잠은 눈을 붙여도 없어지지 않는다
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
       const day = dayPart(dep + i + rested);
       if (at.has(i)) { last = i - Math.min(LEFT, i - last); rested += REST; }
-      const since = (i - last) * speed(sleep), long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 쉬어서는 풀리지 않는다
+      const since = (i - last) * speed(sleep), long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 눈을 붙여서는 풀리지 않는다
       const dull = ((m / 100) * Math.min(1.25, since / 120)) / 1.25;
-      // 굽은 길이라도 쉬지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
+      // 굽은 길이라도 멈추지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
       const tired = Math.min(drowsyCut * 1.2, (since / 150) * drowsyCut);
       return Math.min(1, short + long + day + Math.max(dull, tired));
     });
@@ -235,11 +235,11 @@
   }
   const long = (line, cut, n) => spans(line, cut, 6).filter((s) => s.n >= n);
   const total = (h) => h.reduce((x, s) => x + s.n, 0);
-  // 쉬지 않고 갈 때 조심할 시간(분)
+  // 눈 붙이지 않고 갈 때 조심할 시간(분)
   const strain = (r, who) => ({ drive: total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5)), side: total(long(sway(r), bigCut, 3)) });
 
-  // 졸리기 전에 쉬어 갈 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 쉴 곳을 고르고, 없으면 구간 안의 첫 쉴 곳을 고른다.
-  // 쉴 곳끼리는 60분 이상 떼고, 쉬고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
+  // 졸리기 전에 눈 붙일 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 눈 붙일 곳을 고르고, 없으면 구간 안의 첫 눈 붙일 곳을 고른다.
+  // 눈 붙일 곳끼리는 60분 이상 떼고, 눈 붙이고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
   const GAP = 60, VIA = 5;
   const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
   function plan(r, who, picked = []) {
@@ -247,7 +247,7 @@
     while (picked.length + out.length < VIA) {
       const taken = [...picked, ...out], hard = long(drowsy(r, { ...who, at: new Set(taken) }), drowsyCut, 5);
       const free = R.filter((x) => x >= 20 && taken.every((t) => Math.abs(t - x) >= GAP));
-      // x에서 쉬고 나서 다음 쉴 곳까지 남은 졸린 시간
+      // x에서 눈 붙이고 나서 다음 눈 붙일 곳까지 남은 졸린 시간
       const after = (x) => { const to = Math.min(...taken.filter((t) => t > x)); return hard.reduce((n, s) => n + Math.max(0, Math.min(s.b, to) - Math.max(s.a, x)), 0); };
       let at;
       for (const s of hard) {

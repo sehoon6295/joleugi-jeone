@@ -397,7 +397,7 @@ function rideScene(relief) {
   let lift = 0; // 비탈 위에 놓을 높이
   const put = (b, x, z, turn, sx, sy, color) => { if (b.count >= MAX) return; M.compose(P.set(x, lift, z), Q.setFromAxisAngle(UP, turn), Z.set(sx, sy, sx)); b.setMatrixAt(b.count, M); b.setColorAt(b.count++, color); };
 
-  // 쉴 곳 한 벌: 표지판, 옆길, 주차장, 건물. 앞뒤 쉴 곳이 함께 보일 수 있어 세 벌을 돌려 쓴다.
+  // 눈 붙일 곳 한 벌: 표지판, 옆길, 주차장, 건물. 앞뒤 눈 붙일 곳이 함께 보일 수 있어 세 벌을 돌려 쓴다.
   const post = flat('#8b9690'), lineMat = flat('#f4f1e4'), roofMat = flat('#d8754f'), wood = flat('#a9774d'), wallMat = flat('#fff7e6'), paneMat = flat('#7fa3b1'), NP = 60;
   function makeBay() {
     const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288;
@@ -447,7 +447,7 @@ function rideScene(relief) {
   }
   const bays = [makeBay(), makeBay(), makeBay()];
   const ease = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
-  // 쉴 곳에서 v만큼 지난 자리에서 옆길로 얼마나 빠졌는지(0~1). 56 앞에서 서서히 빠지기 시작해 56 뒤에 다시 들어온다.
+  // 눈 붙일 곳에서 v만큼 지난 자리에서 옆길로 얼마나 빠졌는지(0~1). 56 앞에서 서서히 빠지기 시작해 56 뒤에 다시 들어온다.
   const EXIT = 56, PARK = 10.6, pull1 = (v) => ease((v + EXIT) / 44) - ease((v - 12) / 44);
   // 깜빡이
   const amber = new T.MeshBasicMaterial({ color: '#ffb02e' }), blink = [-1, 1].map((x) => { const g = new T.Group(); for (const z of [1.99, -1.97]) { const b = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.06), amber); b.position.set(x * 0.7, 0.88, z); g.add(b); } car.add(g); return g; });
@@ -494,7 +494,7 @@ function rideScene(relief) {
       flatY(left, (s) => [-half(s) + 0.25, -half(s) + 0.4]); 
       // 달리는 차로는 늘 바깥쪽이다. 고속도로에서는 두 차로 가운데 오른쪽.
       const own = (s) => mix(1.8, 5.8, hw(s)) - mt(s) * 0.15;
-      // 지금 보이는 쉴 곳과 도착지. 자리가 겹치면 가까운 쪽을 그린다.
+      // 지금 보이는 눈 붙일 곳과 도착지. 자리가 겹치면 가까운 쪽을 그린다.
       const near = [];
       r.signs.map((q, i) => ({ q, i, ns: q.at * K - D, rest: q.kind !== 'end' })).filter((o) => (o.rest ? o.ns > -EXIT - 14 && o.ns < 214 : o.ns > -7 && o.ns < 150)).sort((a, b) => Math.abs(a.ns) - Math.abs(b.ns))
         .forEach((o) => { if (near.length < 3 && !near.some((x) => x.rest && o.rest && Math.abs(x.ns - o.ns) < 30)) near.push(o); });
@@ -504,7 +504,7 @@ function rideScene(relief) {
       const busy = Math.max(...S.filter((_, i) => i % 6 === 0).map(hw)) > 0.05;
       for (const o of [mid, midL, midR, laneL, laneR]) o.visible = busy;
       if (busy) { const y = (s) => 0.05 + 0.75 * clamp(hw(s) * 2 - 1, 0, 1); const k = (s) => clamp(hw(s) * 4 - 2, 0, 1); quad(mid, S, (s) => [-0.22 * k(s), y(s), 0.22 * k(s), y(s)]); quad(midL, S, (s) => [-0.3 * k(s), 0.03, -0.22 * k(s), y(s)]); quad(midR, S, (s) => [0.3 * k(s), 0.03, 0.22 * k(s), y(s)]); }
-      // 난간. 쉴 곳으로 빠지는 데서는 끊는다.
+      // 난간. 눈 붙일 곳으로 빠지는 데서는 끊는다.
       const gap = (s) => rests.some((o) => Math.abs(s - o.ns) < EXIT);
       const fence = (s, sd) => { const k = clamp(Math.max(hw(s), sd > 0 ? mt(s) * 1.4 : 0) * 2 - 0.7, 0, 1) * (sd > 0 && gap(s) ? 0 : 1), a = sd * (half(s) + 0.75); return [a, 0.42 * k, a, 0.8 * k]; };
       quad(railL, S, (s) => fence(s, -1)); quad(railR, S, (s) => fence(s, 1));
@@ -533,7 +533,7 @@ function rideScene(relief) {
         const k = i * 4 + (sd + 1) + row, a = hash(k, 1), b = hash(k, 2), c = hash(k, 3), s = i * 4 - D + b * 2, more = half(s) - 4, off = (row ? 17 + c * 26 : 7.5 + c * 7) + more;
         lift = 0;
         if (coast * sd > 0.25 && off > 11 + more) continue;
-        if (sd > 0 && near.some((o) => (s > o.ss - 16 && s < o.ss + 3 && off < 17 + more) || (o.rest && Math.abs(s - o.ns) < EXIT && off < (s > o.ns - 16 && s < o.ns + 18 ? 34 : lane(o, s) + 5)))) continue; // 표지판과 쉴 곳 앞은 비운다
+        if (sd > 0 && near.some((o) => (s > o.ss - 16 && s < o.ss + 3 && off < 17 + more) || (o.rest && Math.abs(s - o.ns) < EXIT && off < (s > o.ns - 16 && s < o.ns + 18 ? 34 : lane(o, s) + 5)))) continue; // 표지판과 눈 붙일 곳 앞은 비운다
         const x = cx(s) + sd * off, z = -s, turn = b * 6.28, size = 0.85 + b * 0.6;
         // 도시에서 떠날 때는 처음 얼마 동안 건물이 늘어선다
         if (r.city && i * 4 < 90) {
@@ -551,7 +551,7 @@ function rideScene(relief) {
         else if (row && a > 0.955 && high < 0.5) { const q = sd > 0 ? -0.5 : 0.5; put(wall, x, z, q, 1.1, 1.1, WALL[Math.floor(b * 3)]); put(roof, x, z, q, 1.1, 1.1, ROOF[Math.floor(c * 3)]); }
       }
       for (const b of banks) { b.instanceMatrix.needsUpdate = true; b.instanceColor.needsUpdate = true; }
-      // 표지판과 쉴 곳
+      // 표지판과 눈 붙일 곳
       const used = new Set();
       for (const o of near) {
         let k = o.i % 3; while (used.has(k)) k = (k + 1) % 3;
@@ -580,7 +580,7 @@ function rideScene(relief) {
       clouds.forEach((g, k) => { g.position.x = ((((k * 74 - m * 1.2 - bend * df(D) * 60) % 444) + 444) % 444) - 222; });
       // 자동차와 카메라. 굽은 길에서는 화면도 함께 기운다.
       const pull = calm ? 0 : clamp(bend * ddf(D) * 60, -1, 1);
-      // 쉬기로 고른 곳이면 옆길로 서서히 빠진다. 고른 곳이 이어져 있어도 자리가 튀지 않게 가장 많이 빠진 값을 쓴다.
+      // 눈 붙이기로 고른 곳이면 옆길로 서서히 빠진다. 고른 곳이 이어져 있어도 자리가 튀지 않게 가장 많이 빠진 값을 쓴다.
       const drift = (s) => Math.max(0, ...r.signs.filter((q) => q.stop).map((q) => pull1(s + D - q.at * K))), at0 = (s) => mix(own(s), PARK, drift(s));
       const x0 = at0(0), out = x0 - 1.8, yaw = at0(0.5) - at0(-0.5), turnTo = drift(3) - drift(-3);
       const wink = r.signs.some((q) => q.stop && D - q.at * K > -EXIT - 16 && D - q.at * K < -EXIT) ? 1 : Math.sign(Math.round(turnTo * 100)), flash = performance.now() % 700 < 400;
