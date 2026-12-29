@@ -140,7 +140,7 @@
     const goal = nap >= 0 || into ? null : bays.find((b) => ahead(b[0]) > EXIT);
     btn.classList.toggle('off', !goal);
     btn.disabled = !goal;
-    if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', on ? goal[1] : '다음 쉴 곳에서'); put('heredo', on ? '안 쉬기' : '쉬기'); }
+    if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', on ? goal[1] : '다음 쉴 곳'); put('heredo', on ? '빼기' : '담기'); }
     let c = depMin() + cur;
     stops.forEach((s) => { if (s < cur) c += REST; });
     if (seen === 'end') c = depMin() + route.min + stops.size * REST; // 도착지는 도착하는 시각의 하늘로
@@ -262,9 +262,9 @@
       : sway ? '졸음보다 멀미를 조심하세요' : '편하게 갈 수 있는 길이에요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
-    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `안 쉬면 ${dur(plain)}` : left ? `${clock(h.drive[0].a)}부터` : '쉬지 않아도 돼요');
-    put('sumside', sway ? dur(sway) : '없음', sway ? `${clock(h.side[0].a)}부터` : some >= 5 ? '조금 굽은 길' : '거의 안 흔들려요');
-    put('sumend', clock(route.min), n ? `${dur(n * REST)} 쉬고` : '쉬지 않고');
+    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `휴식 없이 ${dur(plain)}` : left ? `${clock(h.drive[0].a)}부터` : '휴식 없어도 돼요');
+    put('sumside', sway ? dur(sway) : '없음', sway ? `${clock(h.side[0].a)}부터` : some >= 5 ? '조금 굽은 길' : '흔들림 거의 없음');
+    put('sumend', clock(route.min), n ? `휴식 ${dur(n * REST)} 포함` : '휴식 없음');
   }
   // 멀미: 첫 고비 전 마지막 쉴 곳
   function beforeSway(h) { return h.side.length ? route.rests.map((r) => r[0]).filter((r) => r <= h.side[0].a).pop() : undefined; }
@@ -599,7 +599,7 @@
       return;
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
-    $('sleep').replaceChildren(...Array.from({ length: 13 }, (_, h) => new Option(h ? `${h}시간` : '못 잤어요', h, h === sleep, h === sleep)));
+    $('sleep').replaceChildren(...Array.from({ length: 13 }, (_, h) => new Option(`${h}시간`, h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();
