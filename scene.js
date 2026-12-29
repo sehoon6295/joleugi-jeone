@@ -6,7 +6,13 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (
 const C = (h) => new T.Color(h);
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 const flat = (color, more) => new T.MeshLambertMaterial({ color, flatShading: true, ...more });
-const at = (a, m) => { const i = clamp(Math.floor(m), 0, a.length - 1), j = Math.min(a.length - 1, i + 1); return mix(a[i], a[j], clamp(m - i, 0, 1)); };
+// 분마다 하나씩 있는 값 사이를 매끄럽게 잇는다. 곧은 선으로 이으면 분이 바뀔 때마다 기울기가
+// 계단처럼 바뀌어, 차가 차로를 옮길 때 방향이 뚝뚝 꺾인다. 이 곡선은 기울기까지 이어진다.
+const at = (a, m) => {
+  const n = a.length - 1, i = clamp(Math.floor(m), 0, n), t = clamp(m - i, 0, 1);
+  const p0 = a[Math.max(0, i - 1)], p1 = a[i], p2 = a[Math.min(n, i + 1)], p3 = a[Math.min(n, i + 2)];
+  return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+};
 
 // 하루의 하늘빛: [시, 위, 아래(지평선), 땅, 햇빛, 둘레빛]
 const DAY = [
