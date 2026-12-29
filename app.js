@@ -45,6 +45,7 @@
   // ---- 그림: 아래는 곧은 도로, 위는 졸음 선 ----
   // 폭은 화면에 맞춰 잰다. 글자와 점이 휴대폰에서도 같은 크기로 보인다.
   let cur = 0, stage = null, run = 0, turn = 0, nap = -1; // cur: 지금 보는 위치(분, 소수 가능), nap: 눈 붙이는 중이면 0~1
+  let doom = null, wreck = -1; // doom: 이대로 달리면 사고가 날 자리(분), wreck: 부딪힌 뒤 0~1
   let seen = 'ride'; // 지금 보는 장면
   let bays = []; // 달리는 장면에 나오는 눈 붙일 곳. 촘촘하면 서로 겹치므로 솎고, 고른 곳은 늘 남긴다.
   const EXIT = 60; // 옆길로 빠지기 시작하는 거리. 이보다 가까운 곳은 지금 골라도 들어갈 수 없다.
@@ -137,7 +138,8 @@
     const rest = nap >= 0 || !run ? restAt(m) : null, btn = $('herebtn');
     // 단추는 달리는 동안 늘 떠 있고, 차로를 옮길 거리가 남은 다음 눈 붙일 곳을 고른다
     const into = run && nap < 0 && bays.find((b) => stops.has(b[0]) && ahead(b[0]) >= 0 && ahead(b[0]) <= EXIT);
-    const goal = nap >= 0 || into ? null : bays.find((b) => ahead(b[0]) > EXIT);
+    const gone = doom !== null && ahead(doom) < 44; // 눈이 감겨 차로를 벗어나는 중
+    const goal = nap >= 0 || into || gone ? null : bays.find((b) => ahead(b[0]) > EXIT);
     btn.classList.toggle('off', !goal);
     btn.disabled = !goal;
     if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', goal[1].replace(/\s*\(.*\)$/, '')); put('heredo', on ? '빼기' : '담기'); }
@@ -149,7 +151,8 @@
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
     const next = h.drive.map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0], stop = route.rests.find((r) => stops.has(r[0]) && r[0] > m);
     const away = (at) => dur(run && at - m >= 10 ? Math.floor((at - m) / 10) * 10 : at - m); // 달리는 동안에는 숫자가 어지럽게 바뀌지 않게 10분 단위로 적는다
-    const say = nap >= 0 ? (nap < 0.8 ? `${NAP}분 눈 붙이는 중이에요.` : noGo() ? '아직 졸려요. 더 자야 해요.' : '잠이 좀 깼어요. 다시 출발해요.')
+    const say = wreck >= 0 ? '사고가 났어요.' : gone ? '눈이 감겼어요.'
+      : nap >= 0 ? (nap < 0.8 ? `${NAP}분 눈 붙이는 중이에요.` : noGo() ? '아직 졸려요. 더 자야 해요.' : '잠이 좀 깼어요. 다시 출발해요.')
       : into ? `${into[1]}에 들어가고 있어요.`
       : !run && stops.has(m) ? `여기서 ${NAP}분 눈 붙이고 가요.`
      : nod && noGo() ? (sleep < TOO_LITTLE ? '잠이 모자라 계속 졸려요.' : '너무 오래 깨어 있어 졸려요.')
@@ -162,8 +165,8 @@
     put('here', seen === 'end' ? `${clock(route.min)}에 도착해요.` : say);
     // 졸린 구간에서는 눈꺼풀이 내려온다. 달리는 동안에는 깜빡인다.
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('stage').style.setProperty('--lid', nap >= 0 && !still ? 1.8 * Math.min(1, Math.max(0, Math.min((nap - 0.15) / 0.2, (0.8 - nap) / 0.15))) : !nod ? 0 : run && !still ? 0.45 + 0.55 * Math.max(0, Math.sin(performance.now() / 420)) ** 3 : 0.5);
-    if (stage) stage.set(cur, c / 60);
+    $('stage').style.setProperty('--lid', nap >= 0 && !still ? 1.8 * Math.min(1, Math.max(0, Math.min((nap - 0.15) / 0.2, (0.8 - nap) / 0.15))) : wreck >= 0 || !nod ? 0 : gone && !still ? 1.15 : run && !still ? 0.45 + 0.55 * Math.max(0, Math.sin(performance.now() / 420)) ** 3 : 0.5);
+    if (stage) stage.set(cur, c / 60, doom === null ? null : { at: doom, t: Math.max(0, wreck) });
     $('pos').setAttribute('aria-valuetext', `${clock(m)}, 출발 ${dur(m)} 뒤`);
   }
 
@@ -207,13 +210,36 @@
     $('v-ride').setAttribute('aria-pressed', now === 'ride');
     $('v-map').setAttribute('aria-pressed', now === 'map');
   }
-  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '다시 주행' : '주행 시작'; }
+  function halt() { cancelAnimationFrame(run); run = 0; nap = wreck = -1; doom = null; $('crash').hidden = true; $('stage').classList.remove('crashed'); $('play').textContent = cur >= route.min - 1 ? '다시 주행' : '주행 시작'; }
   const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
+  // 자고 가면 나을 길을 그냥 가거나, 운전을 말리는 때에 달리면 졸린 구간에서 사고가 난다. 자리는 경고하려고 꾸민 것이다.
+  // 졸리기 시작하고 4초쯤 달린 곳으로 하되, 옆길로 빠지는 데는 난간이 없으므로 피한다.
+  function findDoom() {
+    if (stops.size || !(noGo() || planned().length)) return null;
+    const sec = route.min / seconds(), last = route.min - 1 - 30 / pace(), s = view.h.drive.find((x) => Math.min(x.b, last) > cur + 2 * sec);
+    if (!s) return null;
+    const lo = Math.max(s.a, cur + 2 * sec), hi = Math.min(s.b, last), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
+    // 옆길 바로 앞의 표지판도 사고를 가리므로 되도록 피한다
+    const pick = (front) => Array.from({ length: Math.floor(hi - lo) + 1 }, (_, i) => lo + i).filter((m) => bays.every((b) => { const x = (b[0] - m) * pace(); return x < -EXIT || x > front; }) && Math.abs(m - want) < (front === EXIT ? 3 : 1.5) * sec).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+    return pick(EXIT + 35) ?? pick(EXIT) ?? want;
+  }
+  const runup = () => Math.max(0, Math.round(view.h.drive[0].a - 45 / pace())); // 졸리기 조금 전
+  function crashed() {
+    run = 0; wreck = 1;
+    $('play').textContent = '다시 주행';
+    $('crashh').textContent = `${data.places[$('to').value].name}에 도착하지 못했어요`;
+    const at = planned(), cut = strain(route) - total(long(drowsyLine(route, new Set(at)), drowsyCut, 5));
+    $('crashp').textContent = noGo() ? '오늘은 자고 나서 출발하세요.' : `${restAt(at[0])[1]}${at.length > 1 ? `부터 ${at.length}곳` : ''}에서 ${NAP}분${at.length > 1 ? '씩' : ''} 자고 가면 졸린 시간이 ${dur(cut)} 줄어요.`;
+    $('crashbtn').hidden = noGo();
+    $('crash').hidden = false; $('stage').classList.add('crashed');
+  }
   function play() {
     if (run) { halt(); moveCar(); return; }
+    if (wreck >= 0) { halt(); cur = runup(); }
     back();
     if (cur >= route.min - 1) cur = 0;
     $('play').textContent = '정지';
+    doom = findDoom();
     let last = performance.now();
     const step = (t) => {
       const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
@@ -225,10 +251,18 @@
         moveCar();
         return;
       }
+      if (wreck >= 0) { // 부딪힌 뒤
+        wreck = Math.min(1, wreck + dt / 2.6);
+        if (wreck >= 1) crashed(); else run = requestAnimationFrame(step);
+        moveCar();
+        return;
+      }
       const near = Math.min(...[...stops].map((s) => Math.abs(s - cur) * pace())); // 눈 붙일 곳 앞뒤에서는 천천히
       const goal = Math.min(...[...stops].filter((s) => s >= cur)); // 달리는 중에 고르거나 취소해도 바로 따른다
       cur += (dt * route.min * Math.min(1, 0.28 + near / 75)) / seconds();
       if (cur >= goal) { cur = goal; nap = 0; }
+      if (doom !== null && ahead(doom) < 60 && seen !== 'ride') look('ride'); // 지도를 보고 있었으면 길로 돌아와 보여 준다
+      if (doom !== null && cur >= doom) { cur = doom; wreck = 0; if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate([160, 60, 90]); }
       const end = cur >= route.min - 1;
       if (end) { halt(); if (seen === 'ride' && stage && stage.hasSpot($('to').value)) look('end'); } else run = requestAnimationFrame(step);
       moveCar();
@@ -238,15 +272,14 @@
   // 눈 붙이고 갈 때와 안 붙이고 갈 때를 바꿔 본다. 달라지는 곳 조금 앞에서 바로 달린다.
   let aside = null; // 안 붙이고 가 보는 동안 치워 둔, 고른 곳
   function compare(rest) {
-    halt(); back();
+    halt(); look('ride');
     if (rest) { auto = aside ? aside.auto : true; stops.clear(); if (aside) aside.at.forEach((m) => stops.add(m)); aside = null; }
     else { if (stops.size) aside = { auto, at: [...stops] }; auto = false; stops.clear(); }
     render();
-    const at = rest ? Math.min(...stops) - 100 / pace() : hard(lines()).drive[0].a - 45 / pace();
-    cur = Math.max(0, Math.round(at));
+    cur = rest ? Math.max(0, Math.round(Math.min(...stops) - 100 / pace())) : runup();
     goTop('stage');
     if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
-    else { cur = rest ? Math.min(...stops) : hard(lines()).drive[0].a; moveCar(); }
+    else { cur = rest ? Math.min(...stops) : view.h.drive[0].a; moveCar(); }
   }
   function drawCompare() {
     if (stops.size) aside = null;
@@ -275,12 +308,12 @@
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
-      : left ? `${n ? `${times} 눈 붙여도` : planned().length ? '눈을 붙이지 않으면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
+      : left ? `${n ? `${times} 눈 붙여도` : planned().length ? '그냥 가면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
       : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
       : '졸리기 쉬운 구간이 없어요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
-    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `안 붙이면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
+    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
    put('sumend', clock(route.min), n ? `멈춤 ${dur(n * REST)} 포함` : '멈춤 없음');
   }
  // 졸음: 수면 시간과 출발 시각에 맞춰 졸리기 전에 눈 붙일 곳을 고른다. 눈을 붙여도 풀 수 없을 때는 고르지 않는다.
@@ -493,6 +526,7 @@
   }
 
   function render() {
+    if (wreck >= 0) halt();
     if (auto) { stops.clear(); planned().forEach((m) => stops.add(m)); }
     const l = lines(), h = hard(l);
     const early = Math.round(debt(sleep) / 5) * 5;
@@ -515,6 +549,7 @@
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 7);
     drawSummary(l, h); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); feed();
+    if (run) { doom = findDoom(); moveCar(); }
   }
   function pickRoute(i) {
     route = current()[i]; stops.clear(); auto = true; showAll = false; aside = null;
@@ -651,7 +686,8 @@
     $('play').onclick = play;
     $('withnap').onclick = () => compare(true);
     $('nonap').onclick = () => compare(false);
-    for (const k of ['ride', 'map', 'end']) $(`v-${k}`).onclick = () => { if (k === 'end' && run) halt(); look(k); moveCar(); };
+    $('crashbtn').onclick = () => compare(true);
+    for (const k of ['ride', 'map', 'end']) $(`v-${k}`).onclick = () => { if (wreck >= 0 || (k === 'end' && run)) halt(); look(k); moveCar(); };
     $('sleep').onchange = () => { sleep = +$('sleep').value; keep(); if ($('from').value !== 'here') note(''); if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; auto = false; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;

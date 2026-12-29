@@ -62,14 +62,15 @@
       <div class="lid top"></div><div class="lid low"></div>
       <span class="tag" id="tagfrom"></span><span class="tag end" id="tagto"></span><span class="tag top" id="tagp1"></span><span class="tag top" id="tagp2"></span>
       <div class="now"><div><b id="where"></b><p id="here"></p></div><button type="button" id="herebtn" class="off" disabled><small id="heretop"></small><span id="heredo"></span></button></div>
+      <div id="crash" role="status" hidden><b id="crashh"></b><p id="crashp"></p><button type="button" id="crashbtn">15분 자고 가기</button></div>
       <div class="views" role="group" aria-label="보는 방법"><button type="button" id="v-ride" aria-pressed="true">가는 길</button><button type="button" id="v-map" aria-pressed="false" disabled>지도</button><button type="button" id="v-end" aria-pressed="false" disabled>도착지</button></div>
       <button type="button" id="play">주행 시작</button>
     </div>
-    <div id="both" role="group" aria-label="견줘 보기" hidden><button type="button" id="withnap" aria-pressed="true">눈 붙이고</button><button type="button" id="nonap" aria-pressed="false">눈 안 붙이고</button></div>
+    <div id="both" role="group" aria-label="견줘 보기" hidden><button type="button" id="withnap" aria-pressed="true">15분 자고 가기</button><button type="button" id="nonap" aria-pressed="false">그냥 가기</button></div>
     <label class="hide" for="pos">길 위의 위치</label>
     <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
     <div id="scene"></div>
-    <p class="key"><span class="set"><span><i class="ln drive"></i>졸음</span><span id="keyplain" hidden><i class="dots"></i>눈 안 붙일 때 졸음</span></span><span class="set"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span></span></p>
+    <p class="key"><span class="set"><span><i class="ln drive"></i>졸음</span><span id="keyplain" hidden><i class="dots"></i>그냥 갈 때 졸음</span></span><span class="set"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span></span></p>
   </section>
 
   <section class="near" id="near">
@@ -138,7 +139,7 @@
         <dt>기억하는 것</dt>
         <dd>고른 출발 도시와 여행지, 수면 시간은 이 브라우저에만 남겨 다음에 그대로 엽니다. 내 위치는 남기지 않습니다.</dd>
         <dt>그림</dt>
-        <dd>가는 길은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그렸습니다. 도착지는 땅 모양, 바다, 길, 건물 자리만 실제 자료를 따르고, 높낮이는 키웠으며 건물과 나무, 바위의 생김새는 꾸몄습니다.</dd>
+        <dd>가는 길은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그렸습니다. 도착지는 땅 모양, 바다, 길, 건물 자리만 실제 자료를 따르고, 높낮이는 키웠으며 건물과 나무, 바위의 생김새는 꾸몄습니다. 그냥 갈 때의 사고는 경고하려고 꾸민 장면이고, 그 자리에서 사고가 난다는 뜻이 아닙니다.</dd>
       </dl>
     </details>
     <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>(여행지 추천), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자(지도), <a href="https://project-osrm.org/">OSRM</a>(길 계산), <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>(땅 높이, SRTM과 ETOPO1), <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사</a>(고속도로 사고, 공공데이터포털)</p>

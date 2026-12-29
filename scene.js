@@ -458,6 +458,11 @@ function rideScene(relief) {
   // 깜빡이
   const amber = new T.MeshBasicMaterial({ color: '#ffb02e' }), blink = [-1, 1].map((x) => { const g = new T.Group(); for (const z of [1.99, -1.97]) { const b = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.06), amber); b.position.set(x * 0.7, 0.88, z); g.add(b); } car.add(g); return g; });
 
+  // 사고: 튀는 조각과 연기
+  const bits = Array.from({ length: 12 }, (_, i) => { const o = new T.Mesh(new T.BoxGeometry(0.16 + 0.2 * hash(i, 1), 0.07, 0.12 + 0.22 * hash(i, 2)), flat(['#f2c230', '#cfd4d2', '#26302b'][i % 3])); o.castShadow = true; o.visible = false; scene.add(o); return o; });
+  const smoke = Array.from({ length: 7 }, (_, i) => { const o = new T.Mesh(new T.IcosahedronGeometry(0.55, 1), new T.MeshLambertMaterial({ color: i % 2 ? '#e4e6e2' : '#b9bebb', transparent: true, opacity: 0, depthWrite: false })); o.visible = false; scene.add(o); return o; });
+  const VEER = 34; // 사고 자리에서 이만큼 앞부터 차로를 벗어난다
+
   // 굽은 길 모양. 길이 많이 꺾일수록 좌우로 크게 휜다.
   const W1 = 34, W2 = 57;
   const f = (u) => Math.sin(u / W1) + 0.8 * Math.sin(u / W2 + 1.3), df = (u) => Math.cos(u / W1) / W1 + (0.8 * Math.cos(u / W2 + 1.3)) / W2, ddf = (u) => -Math.sin(u / W1) / W1 ** 2 - (0.8 * Math.sin(u / W2 + 1.3)) / W2 ** 2;
@@ -500,7 +505,8 @@ function rideScene(relief) {
   }
   return {
     scene, cam, setRoute,
-    place(m, w, h, sk, calm) {
+    // crash: 졸다가 사고가 나는 자리(at, 분)와 부딪힌 뒤 흐른 정도(t, 0~1). 없으면 null
+    place(m, w, h, sk, calm, crash) {
       const D = m * K, bend = Math.max(0.1, at(curve, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
       const cx = (s) => bend * (f(D + s) - f(D) - df(D) * s), dx = (s) => bend * (df(D + s) - df(D));
       // 앞쪽 s만큼 떨어진 곳이 고속도로인지(0~1), 산길인지(0~1), 길의 반폭
@@ -525,7 +531,8 @@ function rideScene(relief) {
       if (busy) { const y = (s) => 0.05 + 0.75 * clamp(hw(s) * 2 - 1, 0, 1); const k = (s) => clamp(hw(s) * 4 - 2, 0, 1); quad(mid, S, (s) => [-0.22 * k(s), y(s), 0.22 * k(s), y(s)]); quad(midL, S, (s) => [-0.3 * k(s), 0.03, -0.22 * k(s), y(s)]); quad(midR, S, (s) => [0.3 * k(s), 0.03, 0.22 * k(s), y(s)]); }
       // 난간. 눈 붙일 곳으로 빠지는 데서는 끊는다.
       const gap = (s) => rests.some((o) => Math.abs(s - o.ns) < EXIT);
-      const fence = (s, sd) => { const k = clamp(Math.max(hw(s), sd > 0 ? mt(s) * 1.4 : 0) * 2 - 0.7, 0, 1) * (sd > 0 && gap(s) ? 0 : 1), a = sd * (half(s) + 0.75); return [a, 0.42 * k, a, 0.8 * k]; };
+      const hit = crash ? crash.at * K - D : 0, dent = (s) => (crash && crash.t ? 0.9 * Math.exp(-(((s - hit - 3) / 3) ** 2)) : 0); // 사고 자리에는 늘 난간이 있고, 부딪히면 휜다
+      const fence = (s, sd) => { const k = Math.max(clamp(Math.max(hw(s), sd > 0 ? mt(s) * 1.4 : 0) * 2 - 0.7, 0, 1) * (sd > 0 && gap(s) ? 0 : 1), sd > 0 && crash ? clamp((46 - Math.abs(s - hit)) / 8, 0, 1) : 0), a = sd * (half(s) + 0.75 + (sd > 0 ? dent(s) : 0)); return [a, 0.42 * k, a, 0.8 * k]; };
       quad(railL, S, (s) => fence(s, -1)); quad(railR, S, (s) => fence(s, 1));
       // 산길 왼쪽 비탈. 바다 쪽이면 그리지 않는다.
       const cliff = (s) => (coast < -0.1 ? 0 : mt(s) * (6 + 3 * Math.sin((D + s) / 9) + 2 * Math.sin((D + s) / 23)));
@@ -600,16 +607,38 @@ function rideScene(relief) {
       // 자동차와 카메라. 굽은 길에서는 화면도 함께 기운다.
       const pull = calm ? 0 : clamp(bend * ddf(D) * 60, -1, 1);
       // 눈 붙이기로 고른 곳이면 옆길로 서서히 빠진다. 고른 곳이 이어져 있어도 자리가 튀지 않게 가장 많이 빠진 값을 쓴다.
-      const drift = (s) => Math.max(0, ...r.signs.filter((q) => q.stop).map((q) => pull1(s + D - q.at * K))), at0 = (s) => mix(own(s), PARK, drift(s));
+      const drift = (s) => Math.max(0, ...r.signs.filter((q) => q.stop).map((q) => pull1(s + D - q.at * K))), veer = (s) => (crash ? clamp((s - hit + VEER) / VEER, 0, 1) ** 2 * (half(s) - 0.3 - own(s)) : 0), at0 = (s) => mix(own(s), PARK, drift(s)) + veer(s);
       const x0 = at0(0), out = x0 - 1.8, yaw = at0(0.5) - at0(-0.5), turnTo = drift(3) - drift(-3);
       const wink = r.signs.some((q) => q.stop && D - q.at * K > -EXIT - 16 && D - q.at * K < -EXIT) ? 1 : Math.sign(Math.round(turnTo * 100)), flash = performance.now() % 700 < 400;
       blink[0].visible = wink < 0 && flash; blink[1].visible = wink > 0 && flash;
       beam.position.x = beam.target.position.x = x0; lift = 0;
       car.position.set(x0, 0, 0); car.rotation.set(0, -bend * ddf(D) * 5 - Math.atan(yaw), -pull * 0.07);
+      // 부딪히면 차가 튕겨 돌고, 조각이 튀고, 연기가 난다
+      const t = crash ? crash.t : 0, p = 1 - (1 - t) ** 3, sec = t * 2.6;
+      if (t) {
+        car.position.set(x0 - p * 1.5, calm ? 0 : Math.sin(Math.PI * Math.min(1, t * 3.2)) * 0.4, -p * 5);
+        car.rotation.y += p * 1.75; car.rotation.z += calm ? 0 : Math.sin(t * 22) * 0.16 * (1 - t) ** 3;
+        blink[0].visible = blink[1].visible = t >= 1 || flash;
+      }
+      bits.forEach((o, i) => {
+        o.visible = t > 0;
+        if (!t) return;
+        const go = 1 - (1 - t) ** 2, up = 2.2 + 3 * hash(i, 5);
+        o.position.set(x0 + 0.9 - (0.5 + hash(i, 3) * 5) * go, Math.max(0.06, 0.6 + up * sec - 4.9 * sec * sec), -2 - (hash(i, 4) * 9 - 2) * go);
+        o.rotation.set(o.position.y > 0.07 ? sec * (4 + i) : 0, i + sec * 3 * (1 - t), 0);
+      });
+      smoke.forEach((o, i) => {
+        const q = clamp((t - 0.12 - i * 0.05) / 0.6, 0, 1);
+        o.visible = q > 0;
+        o.position.set(car.position.x - 1.9 * Math.sin(car.rotation.y) + (hash(i, 6) - 0.5) * 1.1, 1.1 + q * (0.5 + i * 0.42), car.position.z - 1.9 * Math.cos(car.rotation.y) + (hash(i, 7) - 0.5) * 0.9);
+        o.scale.setScalar(0.5 + q * (0.6 + i * 0.16)); o.material.opacity = 0.62 * Math.min(1, q * 3) * (1 - i * 0.07);
+      });
+      const jolt = t && !calm ? (1 - t) ** 5 * 0.55 : 0;
       cam.aspect = w / h; cam.fov = w < h * 1.15 ? 52 : 40; cam.setViewOffset(w, h, 0, h * 0.075, w, h);
       cam.position.set(0.9 - pull * 1.1 + out * 0.8, 5.2 + out * 0.08, 14.5);
       cam.lookAt(1.2 + out * 0.9 + bend * (f(D + 24) - f(D) - df(D) * 24) * 0.35, 1.6, -14);
-      cam.rotateZ(pull * 0.075);
+      cam.rotateZ(pull * 0.075 + Math.sin(sec * 47) * jolt * 0.06);
+      cam.position.x += Math.sin(sec * 61) * jolt; cam.position.y += Math.sin(sec * 53 + 1) * jolt;
       cam.updateProjectionMatrix();
     },
   };
@@ -636,7 +665,7 @@ export async function createStage(box, canvas, tags) {
     airTex.needsUpdate = true;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let mode = 'ride', route = null, m = 0, hour = 12, w = 0, h = 0, wait = 0, stale = false, near = 1, spotId = null, born = 0;
+  let mode = 'ride', route = null, m = 0, hour = 12, w = 0, h = 0, wait = 0, stale = false, near = 1, spotId = null, born = 0, crash = null;
   function draw() {
     wait = 0;
     if (!route || !w) return;
@@ -668,7 +697,7 @@ export async function createStage(box, canvas, tags) {
         t.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       });
       if (near < 1) ask();
-    } else { ride.place(m, w, h, sk, calm.matches); three.render(ride.scene, ride.cam); }
+    } else { ride.place(m, w, h, sk, calm.matches, crash); three.render(ride.scene, ride.cam); }
   }
   const ask = () => { if (!wait) wait = requestAnimationFrame(draw); };
   const fit = () => { const b = box.getBoundingClientRect(); if (Math.abs(b.width - w) < 1 && Math.abs(b.height - h) < 1) return; w = b.width; h = b.height; three.setSize(w, h, false); ask(); };
@@ -685,7 +714,7 @@ export async function createStage(box, canvas, tags) {
     // 도착지 자료를 넣는다. 자료는 app.js가 받아 온다.
     async setSpot(id, j) { if (await end.load({ ...j, look: LOOK[id] })) { spotId = id; ask(); } },
     hasSpot: (id) => end.ready() && spotId === id,
-    set(minute, hh) { m = minute; hour = hh; ask(); },
+    set(minute, hh, wreck = null) { m = minute; hour = hh; crash = wreck; ask(); },
     mode(x) { const was = mode; mode = x === 'map' && this.hasMap() ? 'map' : x === 'end' && end.ready() ? 'end' : 'ride'; if (mode === 'end' && was !== 'end') born = performance.now(); box.dataset.mode = mode; ask(); return mode; },
     draw,
   };
