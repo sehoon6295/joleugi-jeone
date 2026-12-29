@@ -213,10 +213,10 @@
   }
   function halt() { cancelAnimationFrame(run); run = 0; nap = wreck = -1; doom = null; $('crash').hidden = true; $('stage').classList.remove('crashed'); $('play').textContent = cur >= route.min - 1 ? '다시 주행' : '주행 시작'; }
   const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
-  // 자고 가면 나을 길을 그냥 가거나, 운전을 말리는 때에 달리면 졸린 구간에서 사고가 난다. 자리는 경고하려고 꾸민 것이다.
+  // 눈 붙일 곳을 담지 않고 달리면 졸린 구간에서 사고가 난다. 새벽처럼 권할 곳이 없는 때도 같다. 자리는 경고하려고 꾸민 것이다.
   // 졸리기 시작하고 4초쯤 달린 곳으로 하되, 옆길로 빠지는 데는 난간이 없으므로 피한다.
   function doomFrom(from) {
-    if (stops.size || !(noGo() || planned().length)) return null;
+    if (stops.size) return null;
     const sec = route.min / seconds(), last = route.min - 1 - 30 / pace(), s = view.h.drive.find((x) => Math.min(x.b, last) > from + 2 * sec);
     if (!s) return null;
     const lo = Math.max(s.a, from + 2 * sec), hi = Math.max(lo, Math.min(s.b - 3, last)), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
@@ -244,8 +244,8 @@
     $('play').textContent = '다시 주행';
     $('crashh').textContent = `${data.places[$('to').value].name}에 도착하지 못했어요`;
     const at = planned(), cut = strain(route) - total(long(drowsyLine(route, new Set(at)), drowsyCut, 5));
-    $('crashp').textContent = noGo() ? '오늘은 자고 나서 출발하세요.' : `${restAt(at[0])[1]}${at.length > 1 ? `부터 ${at.length}곳` : ''}에서 ${NAP}분${at.length > 1 ? '씩' : ''} 자고 가면 졸린 시간이 ${dur(cut)} 줄어요.`;
-    $('crashbtn').hidden = noGo();
+    $('crashp').textContent = noGo() ? '오늘은 자고 나서 출발하세요.' : !at.length ? noStop() : `${restAt(at[0])[1]}${at.length > 1 ? `부터 ${at.length}곳` : ''}에서 ${NAP}분${at.length > 1 ? '씩' : ''} 자고 가면 졸린 시간이 ${dur(cut)} 줄어요.`;
+    $('crashbtn').hidden = !at.length;
     $('crash').hidden = false; $('stage').classList.add('crashed');
   }
   function play() {
@@ -342,20 +342,23 @@
   const noWay = () => route.rests.some(([m]) => m >= 20);
   // 도착 직전에 눈 붙일 곳만 있어서 담지 않은 때
   const nearEnd = () => Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0).length > 0;
+  // 졸린 구간이 있는데 권할 곳이 없을 때 하는 말
+  const noStop = () => (!route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.'
+    : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
+    : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
+    : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
   function drawRests(h) {
     const best = planned(), nap = auto ? best : planned([...stops]), good = new Set(nap), box = $('rests');
     const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
    $('resth').textContent = auto && stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙이기 좋은 곳';
     $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
-      : !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.'
+      : !route.rests.length ? noStop()
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 풀리지 않아요.'
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 풀리지 않아요.'
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
-      : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
-      : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
-      : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover(nap)}`;
+      : noStop();
    box.innerHTML = '';
     for (const [m, name] of list) {
       const li = document.createElement('li'), b = document.createElement('button'), on = stops.has(m);
