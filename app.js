@@ -14,9 +14,25 @@
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
   const depMin = () => { const [h, m] = ($('dep').value || '09:00').split(':').map(Number); return h * 60 + m; };
-  // 일어난 시각. 고르기 전에는 짐작한다: 새벽 3시부터 아침 8시 전 출발이면 한 시간 전, 아니면 오전 7시.
-  const wakeMin = () => { const d = depMin(); return wake ?? (d >= 180 && d < 480 ? d - 60 : 420); };
-  const upAt = () => (depMin() - wakeMin() + 1440) % 1440; // 출발할 때 깨어 있은 시간(분)
+  // 일어난 시각. 떠나는 날 0시부터 센 분이고, 전날이면 0보다 작다. 떠난 뒤의 시각이 되면 전날로 본다.
+  // 고르기 전에는 짐작한다: 새벽 3시부터 아침 8시 전 출발이면 한 시간쯤 전, 아니면 오전 7시.
+  const STEP = 30;
+  const wakeMin = () => { const d = depMin(), w = wake ?? (d >= 180 && d < 480 ? Math.floor((d - 60) / STEP) * STEP : 420); return w > d ? w - 1440 : w; };
+  const upAt = () => depMin() - wakeMin(); // 출발할 때 깨어 있은 시간(분). 밤을 새우면 24시간을 넘는다
+  // 전날 0시부터 출발 시각까지 고를 수 있게 한다
+  function fillWake() {
+    const d = depMin(), box = $('wake'), two = (n) => String(n).padStart(2, '0');
+    if (box.dataset.dep !== String(d)) {
+      box.dataset.dep = d;
+      box.replaceChildren(...[['전날', -1440, -1], ['오늘', 0, d]].map(([name, a, b]) => {
+        const g = document.createElement('optgroup');
+        g.label = name;
+        for (let t = a; t <= b; t += STEP) { const m = (t + 1440) % 1440; g.append(new Option(`${name} ${two(Math.floor(m / 60))}:${two(m % 60)}`, t)); }
+        return g;
+      }));
+    }
+    box.value = wakeMin();
+  }
   const upTooLong = () => upAt() + route.min >= TOO_LONG;
   const noGo = () => sleep < TOO_LITTLE || upTooLong(); // 눈을 붙여도 풀 수 없어 운전을 말리는 때
   function hm(t) {
@@ -147,9 +163,11 @@
     let c = depMin() + cur;
     stops.forEach((s) => { if (s < cur) c += REST; });
     if (seen === 'end') c = depMin() + route.min + stops.size * REST; // 도착지는 도착하는 시각의 하늘로
-    c = (c + (nap < 0 ? 0 : REST * nap)) % 1440;
+    c += nap < 0 ? 0 : REST * nap;
+    const awake = upAt() + c - depMin();
+    c %= 1440;
     const nod = l.drive[m] >= drowsyCut;
-    const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
+    const late = dayPart(c, awake) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
     const next = h.drive.map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0], stop = route.rests.find((r) => stops.has(r[0]) && r[0] > m);
     const away = (at) => dur(run && at - m >= 10 ? Math.floor((at - m) / 10) * 10 : at - m); // 달리는 동안에는 숫자가 어지럽게 바뀌지 않게 10분 단위로 적는다
     const say = wreck >= 0 ? '사고가 났어요.' : gone ? '눈이 감겼어요.'
@@ -555,8 +573,8 @@
       : `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`;
     if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
-    if (wake === null) $('wake').value = `${String(Math.floor(wakeMin() / 60)).padStart(2, '0')}:${String(wakeMin() % 60).padStart(2, '0')}`;
-    const up = upAt(), woke = `${hm(wakeMin())}에 일어났다면`;
+    fillWake();
+    const up = upAt(), woke = `${wakeMin() < 0 ? '전날 ' : ''}${hm(wakeMin())}에 일어났다면`;
     $('wakemsg').hidden = sleep < TOO_LITTLE || up + route.min <= LONG_UP;
     $('wakemsg').classList.toggle('warn', upTooLong() || up >= LONG_UP);
     $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요. 자고 나서 출발하세요.`
@@ -690,8 +708,7 @@
     for (const id of ['dep', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
-      const [h, m] = $('wake').value.split(':').map(Number);
-      wake = $('wake').value ? h * 60 + m : null; // 지우면 다시 짐작한다
+      wake = +$('wake').value;
       if (!document.documentElement.hasAttribute('data-busy')) render();
     };
    $('tobtn').onclick = openPick;

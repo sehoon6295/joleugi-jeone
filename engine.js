@@ -139,16 +139,22 @@
   const CRASH = [27.0, 30.2, 29.9, 21.6, 13.1, 6.8, 14.0, 13.7, 10.9, 10.6, 12.5, 15.1];
   const CRASH_LOW = 6.8, CRASH_TOP = 30.2, DAY_TOP = 0.36; // 가장 낮은 10~12시를 0으로 두고 꼭대기를 DAY_TOP에 맞춘다. DAY_TOP은 이 앱이 정했다
   // 각 칸의 가운데 시각에 값을 두고 사이를 잇는다. 자정을 넘어가도 이어지게 양 끝에 하나씩 더 둔다.
-  // 자정부터 새벽 6시까지는 사고 연구에 맞춰 더 높인다. 새벽 4시에 다치거나 숨질 오즈비는 오전 10~11시에 견주어 5.7이었고(Åkerstedt 2001),
-  // 위 비율을 오즈비로 바꿔도 5.1~5.9다. 조심할 기준이 3시간 이어 달린 오즈비 2.9이므로, 같은 자로 재어 넣는다.
-  const odds = (v) => v / (100 - v), NIGHT = (v) => (drowsyCut * Math.log(odds(v) / odds(CRASH_LOW))) / Math.log(2.9);
-  const DAY = CRASH.map((v, i) => [i * 2 + 1, i < 3 ? NIGHT(v) : (DAY_TOP * (v - CRASH_LOW)) / (CRASH_TOP - CRASH_LOW)]);
+  const DAY = CRASH.map((v, i) => [i * 2 + 1, (DAY_TOP * (v - CRASH_LOW)) / (CRASH_TOP - CRASH_LOW)]);
   DAY.unshift([DAY[11][0] - 24, DAY[11][1]]);
   DAY.push([DAY[1][0] + 24, DAY[1][1]]);
-  // 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
-  function dayPart(min) {
-    const h = (((min % 1440) + 1440) % 1440) / 60, k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k];
-    return x + ((y - x) * (h - a)) / (b - a);
+  // 자정부터 새벽 6시까지는 깨어 있은 시간에 따라 크게 다르다. 위 비율에는 밤새 깨어 있던 차가 섞여 있어 갓 일어난 사람에게 맞지 않는다.
+  // 그래서 이때는 졸음 예측 식(Three Process Model, Ingre 외 2014)으로 9점 졸음 점수를 구한다. S는 깨어 있은 시간, C와 U는 시각이다.
+  // 13.32는 날마다 밤 12시부터 7시간 자는 사람이 일어날 때의 S다. 모자란 잠은 debt로 따로 더한다. 깬 직후 한 시간쯤의 멍함(W)은 낮에도 넣지 않아 뺐다.
+  const score9 = (h, up) => 10.6 - 0.6 * (2.4 + (13.32 - 2.4) * Math.exp(-0.0353 * up) + 2.5 * Math.cos((Math.PI / 12) * (h - 16.8)) - 0.5 + 0.5 * Math.cos((Math.PI / 6) * (h - 19.8)));
+  // 7시에 일어나 오전 10시인 점수를 0, 7점을 조심할 기준으로 둔다. 6점을 넘으면 운전이 나빠진다(Åkerstedt 외 2014).
+  const REF = score9(10, 3), NIGHT = (h, up) => (drowsyCut * Math.max(0, score9(h, up) - REF)) / (7 - REF);
+  // 이 식을 쓰는 몫(0~1). 밤 11시부터 자정, 새벽 6시부터 7시 사이에 이어서 바뀐다.
+  const nightly = (h) => (h < 6 ? 1 : h < 7 ? 7 - h : h > 23 ? h - 23 : 0);
+  const clockOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
+  // 시각 min에 up분째 깨어 있을 때 더할 졸음. 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
+  function dayPart(min, up) {
+    const h = clockOf(min), k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k], w = nightly(h);
+    return (1 - w) * (x + ((y - x) * (h - a)) / (b - a)) + w * NIGHT(h, up / 60);
   }
   // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 눈 붙일 곳
   function drowsy(r, { dep, up, sleep, at = new Set() }) {
@@ -156,9 +162,9 @@
     const short = (debt(sleep) / WINDING) * drowsyCut; // 모자란 잠은 눈을 붙여도 없어지지 않는다
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
-      const day = dayPart(dep + i + rested);
+      const awake = up + i + rested, day = dayPart(dep + i + rested, awake);
       if (at.has(i)) { last = i - Math.min(LEFT, i - last); rested += REST; }
-      const since = i - last, long = (worn(up + i + rested) / WINDING) * drowsyCut; // 오래 깨어 있은 것도 눈을 붙여서는 풀리지 않는다
+      const since = i - last, long = (1 - nightly(clockOf(dep + i + rested))) * (worn(awake) / WINDING) * drowsyCut; // 오래 깨어 있은 것도 눈을 붙여서는 풀리지 않는다. 새벽에는 day에 이미 들어 있다
       const dull = (m / 100) * Math.min(1, (since / STRAIGHT) * drowsyCut);
       // 굽은 길이라도 멈추지 않고 3시간을 넘기면 졸리기 쉬운 것으로 본다
       const tired = Math.min(drowsyCut * 1.2, (since / WINDING) * drowsyCut);
@@ -203,6 +209,8 @@
       if (score(r, who, [...taken, at]) >= score(r, who, taken)) break;
       out.push(at);
     }
+    // 모두 들러도 5분도 줄지 않으면 권하지 않는다
+    if (out.length && score(r, who, picked) - score(r, who, [...picked, ...out]) < 5) return [];
     return out.sort((a, b) => a - b);
   }
 

@@ -56,7 +56,8 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 #tobtn { height: 78px; padding: 30px 36px 10px 34px; overflow: hidden; font-size: 22px; font-weight: 700; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
 #tobtn.long { font-size: 17px; line-height: 1.2; white-space: normal; padding-right: 32px; }
 .field:nth-child(3) input { padding-left: 4px; }
-.field:nth-child(4) input { padding-left: 10px; padding-right: 0; }
+.field:nth-child(4) select { padding-left: 10px; padding-right: 0; }
+.field:nth-child(4)::after { display: none; }
 .field input { appearance: none; -webkit-appearance: none; text-align: left; }
 .field input::-webkit-date-and-time-value { text-align: left; }
 /* 표지판의 화살표 */
@@ -260,7 +261,7 @@ footer dd { margin-bottom: 10px; }
   #tobtn.long { font-size: 15px; }
   .field:nth-child(n+3) :is(input, select) { padding-right: 0; font-size: 14.5px; letter-spacing: -.045em; }
   .field:nth-child(3) { margin-left: 12px; }
-  .field:nth-child(4) :is(input, label), .field:nth-child(5) :is(select, label) { padding-left: 6px; }
+  .field:nth-child(4) :is(select, label), .field:nth-child(5) :is(select, label) { padding-left: 6px; }
   .field:nth-child(4) label, .field:nth-child(5) label { left: 0; }
   #sum b { font-size: 17px; }
   .views button { padding: 0 8px; font-size: 14px; }
