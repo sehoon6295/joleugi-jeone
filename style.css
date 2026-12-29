@@ -41,23 +41,27 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 .field:nth-child(1) { grid-column: span 8; }
 .field:nth-child(2) { grid-column: span 16; }
 .field:nth-child(n+3) { box-shadow: 0 -1px var(--signline); }
+.field.when { display: flex; grid-column: span 12; }
 .field:nth-child(3) { margin-left: 14px; }
-.field:nth-child(4) { grid-column: span 7; }
-.field:nth-child(5) { grid-column: span 9; margin-right: 14px; }
+.field:nth-child(4) { margin-right: 14px; }
+.field:nth-child(5) { grid-column: 1 / -1; margin: 0 14px; }
 .field label { position: absolute; left: 14px; top: 9px; font-size: 13px; line-height: 1.4; color: var(--signsoft); pointer-events: none; }
 .field:nth-child(1) label { left: 18px; top: 12px; }
 .field:nth-child(2) label { left: 34px; top: 12px; }
 .field:nth-child(3) label { left: 4px; }
 .field:nth-child(4) label { left: 10px; }
+.field:nth-child(5) label { left: 4px; top: 14px; }
 .field select, .field input, .field button { display: block; width: 100%; min-width: 0; height: 60px; padding: 26px 4px 6px 14px; background: transparent; border: 0; border-radius: 12px; font-weight: 600; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; }
 .field select { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .field:nth-child(-n+2) select { height: 78px; padding-top: 30px; padding-bottom: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 .field:nth-child(1) select { padding-left: 18px; }
 #tobtn { height: 78px; padding: 30px 36px 10px 34px; overflow: hidden; font-size: 22px; font-weight: 700; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
 #tobtn.long { font-size: 17px; line-height: 1.2; white-space: normal; padding-right: 32px; }
-.field:nth-child(3) input { padding-left: 4px; }
-.field:nth-child(4) select { padding-left: 10px; padding-right: 0; }
-.field:nth-child(4)::after { display: none; }
+/* 날짜(어제·오늘·내일)를 고르고 그 옆에서 시각을 고른다 */
+.field.when select { flex: none; width: 54px; padding-left: 4px; padding-right: 0; }
+.field.when input { position: relative; flex: 1; padding-left: 0; padding-right: 0; }
+.field:nth-child(4) select { width: 60px; padding-left: 10px; }
+.field:nth-child(5) select { height: 48px; padding: 0 22px 0 90px; text-align: right; text-align-last: right; }
 .field input { appearance: none; -webkit-appearance: none; text-align: left; }
 .field input::-webkit-date-and-time-value { text-align: left; }
 /* 표지판의 화살표 */
@@ -65,6 +69,9 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 .field:has(select)::after { content: ""; position: absolute; right: 8px; bottom: 19px; width: 7px; height: 7px; border: solid var(--signsoft); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
 .field:nth-child(-n+2):has(select)::after { bottom: 27px; }
 .field:nth-child(2):has(select)::after { right: 20px; }
+.field:nth-child(3):has(select)::after { right: auto; left: 39px; }
+.field:nth-child(4):has(select)::after { right: auto; left: 45px; }
+.field:nth-child(5):has(select)::after { right: 6px; bottom: 21px; }
 .field option, .field optgroup { color: var(--ink); background: var(--panel); }
 @media (hover: hover) { .field:hover { background: rgba(255, 255, 255, .07); border-radius: 12px; } }
 #note, #sleepmsg, #wakemsg { margin-top: 10px; font-size: 14px; color: var(--soft); }
@@ -252,7 +259,7 @@ footer dl { max-width: 70ch; padding-bottom: 12px; }
 footer dt { font-weight: 600; color: var(--ink); }
 footer dd { margin-bottom: 10px; }
 
-/* 세 칸이 나란히 들어가게 시계 그림은 숨기고, 칸 어디를 눌러도 시각을 고르게 한다 */
+/* 두 칸이 나란히 들어가게 시계 그림은 숨기고, 칸 어디를 눌러도 시각을 고르게 한다 */
 .field input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; opacity: 0; }
 @media (max-width: 350px) {
   h1 { font-size: 24px; }
@@ -260,9 +267,14 @@ footer dd { margin-bottom: 10px; }
   #tobtn { font-size: 18px; }
   #tobtn.long { font-size: 15px; }
   .field:nth-child(n+3) :is(input, select) { padding-right: 0; font-size: 14.5px; letter-spacing: -.045em; }
-  .field:nth-child(3) { margin-left: 12px; }
-  .field:nth-child(4) :is(select, label), .field:nth-child(5) :is(select, label) { padding-left: 6px; }
-  .field:nth-child(4) label, .field:nth-child(5) label { left: 0; }
+  .field:nth-child(3) { margin-left: 10px; }
+  .field:nth-child(4) { margin-right: 10px; }
+  .field.when select { width: 45px; }
+  .field:nth-child(4) select { width: 48px; padding-left: 7px; }
+  .field:nth-child(4) label { left: 7px; }
+  .field:nth-child(3):has(select)::after { left: 33px; }
+  .field:nth-child(4):has(select)::after { left: 36px; }
+  .field:nth-child(5) select { padding-right: 22px; }
   #sum b { font-size: 17px; }
   .views button { padding: 0 8px; font-size: 14px; }
   #play { padding: 0 13px; font-size: 14px; }
