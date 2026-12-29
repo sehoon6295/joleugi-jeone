@@ -2,7 +2,9 @@
 
 가는 길 어디서 졸릴지 출발 전에 선으로 보고, 어디서 눈을 붙일지 정하는 웹앱입니다. 평평하면 졸리기 쉬운 구간이 적은 길, 솟으면 졸리기 쉬운 길입니다.
 
-GenRank.com 개발·영상 공모전 2027 개발 트랙에 내려고 만드는 시제품입니다.
+**바로 쓰기: https://sehoon6295.github.io/joleugi-jeone/**
+
+GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작입니다.
 
 ## 하는 일
 
@@ -85,7 +87,9 @@ powershell -ExecutionPolicy Bypass -File tools/share.ps1
 
 ### 공개 주소
 
-`tools/places.json`의 `site`에 공개 주소를 적으면 canonical, og:url, `sitemap.xml`도 만들고, 공유 그림 주소도 전체 주소로 적습니다. 카카오톡 같은 곳은 전체 주소여야 그림을 가져갑니다. 지금은 비어 있습니다.
+앱은 `.github/workflows/pages.yml`이 GitHub Pages에 올립니다. `main`이 바뀔 때와 매주 자동 갱신이 끝난 뒤에 돕니다.
+
+`tools/places.json`의 `site`에 적힌 공개 주소로 canonical, og:url, `sitemap.xml`을 만들고, 공유 그림 주소도 전체 주소로 적습니다. 카카오톡 같은 곳은 전체 주소여야 그림을 가져갑니다. 주소가 바뀌면 `site`를 고치고 `pages()`를 다시 부릅니다.
 
 ### 저장하는 것
 

@@ -1,0 +1,44 @@
+# 앱을 GitHub Pages에 올린다. main이 바뀔 때와 매주 자동 갱신이 끝난 뒤에 돈다.
+# 자동 갱신이 올린 커밋은 push로 다른 작업을 깨우지 못하므로 workflow_run으로 따로 받는다.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [weekly]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # 앱에 쓰는 파일만 올린다
+      - name: Collect the app
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js engine.js scene.js sitemap.xml q og data _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+      - id: deploy
+        uses: actions/deploy-pages@v4
