@@ -156,19 +156,25 @@
     const h = clockOf(min), k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k], w = nightly(h);
     return (1 - w) * (x + ((y - x) * (h - a)) / (b - a)) + w * NIGHT(h, up / 60);
   }
+  // 시간대와 깨어 있은 시간을 함께 본 졸음. 아침과 낮에도 식의 점수를 구해 큰 쪽을 쓴다. 그러지 않으면 밤새 깨어 있던 사람이 해가 뜨자마자 멀쩡해진다.
+  // 저녁 6시부터 8시 사이에 식을 뺀다. 저녁까지 쓰면 아침에 일어난 사람도 사고 자료보다 훨씬 일찍 졸리다고 나온다. 빼는 시각은 이 앱이 정했다.
+  function awakePart(min, up) {
+    const h = clockOf(min), long = (1 - nightly(h)) * (worn(up) / WINDING) * drowsyCut; // 새벽에는 오래 깨어 있은 몫이 식에 이미 들어 있다
+    return Math.max(dayPart(min, up) + long, (h < 18 ? 1 : h < 20 ? (20 - h) / 2 : 0) * NIGHT(h, up / 60));
+  }
   // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 눈 붙일 곳
   function drowsy(r, { dep, up, sleep, at = new Set() }) {
     let last = 0, rested = 0;
     const short = (debt(sleep) / WINDING) * drowsyCut; // 모자란 잠은 눈을 붙여도 없어지지 않는다
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
-      const awake = up + i + rested, day = dayPart(dep + i + rested, awake);
+      const day = awakePart(dep + i + rested, up + i + rested); // 눈을 붙여서는 풀리지 않는다
       if (at.has(i)) { last = i - Math.min(LEFT, i - last); rested += REST; }
-      const since = i - last, long = (1 - nightly(clockOf(dep + i + rested))) * (worn(awake) / WINDING) * drowsyCut; // 오래 깨어 있은 것도 눈을 붙여서는 풀리지 않는다. 새벽에는 day에 이미 들어 있다
+      const since = i - last;
       const dull = (m / 100) * Math.min(1, (since / STRAIGHT) * drowsyCut);
       // 굽은 길이라도 멈추지 않고 3시간을 넘기면 졸리기 쉬운 것으로 본다
       const tired = Math.min(drowsyCut * 1.2, (since / WINDING) * drowsyCut);
-      return Math.min(1, short + long + day + Math.max(dull, tired));
+      return Math.min(1, short + day + Math.max(dull, tired));
     });
   }
   // 기준을 넘는 구간. 사이가 gap분 이내면 하나로 본다.
