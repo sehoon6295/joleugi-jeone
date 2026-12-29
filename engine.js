@@ -220,6 +220,18 @@
     return out.sort((a, b) => a - b);
   }
 
+  // ---- 돌아오는 길 ----
+  // from(분)부터 그날 밤 12시 전까지 30분마다 나서 본다. by: 졸리기 쉬운 구간이 없는 가장 늦은 시각(없으면 null), best: 졸음이 가장 짧은 시각
+  function leaveBy(r, { from, wake, sleep }) {
+    let by = null, best = null, low = Infinity;
+    for (let t = Math.ceil(from / 30) * 30; t < 1440; t += 30) {
+      const s = strain(r, { dep: t, up: t - wake, sleep });
+      if (!s) by = t;
+      if (s < low) { low = s; best = t; }
+    }
+    return { by, best };
+  }
+
   // ---- 함께 추천된 곳 중 졸음이 짧은 한 곳 ----
   // 한 답 안에 id 와 함께 나온 횟수를 질문별로 센다. slug 질문에서 함께 나온 것을 먼저 치고, 나머지는 가장 많이 함께 나온 질문을 남긴다.
   function mates(said, id, slug) {
@@ -250,5 +262,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

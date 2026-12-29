@@ -89,7 +89,12 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 i.drive { background: var(--drive); }
 #sum b { display: block; font-size: 19px; line-height: 1.4; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #sum span { display: block; font-size: 13px; line-height: 1.45; letter-spacing: -.02em; color: var(--soft); }
-#dawn { margin-top: 14px; font-size: 15px; color: var(--soft); }
+/* 몇 시까지 돌아올지. 누르면 돌아오는 길로 바뀐다 */
+#back { position: relative; display: block; width: 100%; min-height: 56px; margin-top: 14px; padding: 10px 40px 10px 16px; border: 0; border-radius: 14px; background: var(--panel); text-align: left; line-height: 1.4; }
+#back b { display: block; font-weight: 700; letter-spacing: -.02em; }
+#back small { display: block; font-size: 13px; color: var(--soft); }
+#back::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+[data-home] .field:nth-child(1)::before { transform: scaleX(-1); }
 
 /* 장면과 그래프 */
 .show { margin-top: 20px; }
@@ -147,9 +152,9 @@ i.drive { background: var(--drive); }
 .key i.ln.drive { background: var(--drive); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-[data-busy] :is(#answer, #sum, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
+[data-busy] :is(#answer, #sum, #back, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
-[data-fail] :is(#go, .show, .near, #sum, #ai) { display: none; }
+[data-fail] :is(#go, .show, .near, #sum, #back, #ai) { display: none; }
 
 /* 쉴 곳 */
 .near { margin-top: 34px; }

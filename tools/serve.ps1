@@ -1,5 +1,5 @@
 # Local static server for this folder's parent (the app). Listens on localhost only.
-# -AllowSave lets tools/build.html write routes, rests, relief, lines-* and spot-* .json files in data\,
+# -AllowSave lets tools/build.html write routes, rests, relief, lines-*, back-* and spot-* .json files in data\,
 # and the generated pages: index.html, q\*.html and sitemap.xml (no other files).
 param([int]$Port = 5179, [switch]$AllowSave)
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -16,7 +16,7 @@ while ($listener.IsListening) {
     if ($req.HttpMethod -eq 'POST') {
       # The custom header forces a CORS preflight, so other sites cannot post here.
       $to = $null
-      if ($rel -cmatch '^__save/(?:routes|rests|relief|lines-[a-z]+|spot-[a-z]+)\.json\z') { $to = 'data\' + $rel.Substring(7) }
+      if ($rel -cmatch '^__save/(?:routes|rests|relief|lines-[a-z]+|back-[a-z]+|spot-[a-z]+)\.json\z') { $to = 'data\' + $rel.Substring(7) }
       elseif ($rel -cmatch '^__save/(?:index\.html|q/[a-z-]+\.html|sitemap\.xml)\z') { $to = $rel.Substring(7).Replace('/', '\') }
       if ($AllowSave -and $to -and $req.Headers['X-Local-Save'] -eq '1') {
         $path = Join-Path $root $to

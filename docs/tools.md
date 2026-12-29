@@ -4,7 +4,7 @@
 
 ## 길과 땅 자료
 
-서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `build()`를 부르면 길 자료를 다시 만듭니다. 땅 높이는 `relief()`, 도착지 모습은 `spots()`, 봉우리 높이는 그다음 `peaks()`로 만듭니다.
+서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `build()`를 부르면 길 자료를 다시 만듭니다. 이어서 `backs()`를 부르면 돌아오는 길(`data/back-*.json`)을 만듭니다. 길찾기 서버에 하나씩 천천히 물어 7분쯤 걸립니다. 땅 높이는 `relief()`, 도착지 모습은 `spots()`, 봉우리 높이는 그다음 `peaks()`로 만듭니다.
 
 ## AI 답 받아 오기
 

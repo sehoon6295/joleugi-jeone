@@ -70,6 +70,28 @@ async function build(fresh) {
   log(state.step);
 }
 
+// 돌아오는 길. build() 다음에 부른다. 갈 때와 휴게소가 다르므로 따로 받고, 출발 도시별로 data/back-*.json 에 길 모양까지 함께 넣는다.
+async function backs() {
+  const rests = (await json('../data/rests.json')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw })), d = await json('../data/routes.json');
+  state.failed = [];
+  for (const from of Object.keys(d.origins)) {
+    const out = {};
+    for (const to of Object.keys(d.places)) {
+      if (!d.routes[`${from}-${to}`]) continue;
+      state.step = `${to}-${from}`;
+      const j = await json(Engine.osrmUrl(d.places[to].at, d.starts[from])), r = j && j.routes && j.routes.find((x) => !x.legs[0].steps.some((s) => s.mode === 'ferry'));
+      await wait(1100);
+      if (!r) { state.failed.push(state.step); continue; }
+      const a = Engine.analyze(r, rests);
+      delete a.debug;
+      out[to] = a;
+    }
+    if (!Object.keys(out).length || !(await save(`back-${from}.json`, out)).ok) { state.step = '저장 실패 ' + from; return state; }
+  }
+  state.step = '끝';
+  return { step: state.step, failed: state.failed };
+}
+
 // 우리나라 땅 높이를 성긴 격자로 줄인다. 한 칸은 약 2km, 값 하나는 1바이트.
 // 0~40은 바다(40에 가까울수록 칸에 땅이 많음), 41부터는 땅(8m 단위). 높이 자료: Terrain Tiles on AWS (Mapzen, SRTM·ETOPO1 등)
 async function relief() {
