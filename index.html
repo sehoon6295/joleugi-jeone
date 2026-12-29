@@ -28,6 +28,7 @@
   <header><!--top-->
     <p class="home">졸기 전에</p>
     <h1>눈 붙이고 갈래요?</h1>
+    <p>가는 길 어디서 졸릴지 미리 보고, 눈 붙일 곳을 정해요.</p>
   <!--/top--></header>
 
   <!--fact-->
@@ -65,6 +66,7 @@
       <div class="views" role="group" aria-label="보는 방법"><button type="button" id="v-ride" aria-pressed="true">가는 길</button><button type="button" id="v-map" aria-pressed="false" disabled>지도</button><button type="button" id="v-end" aria-pressed="false" disabled>도착지</button></div>
       <button type="button" id="play">주행 시작</button>
     </div>
+    <div id="both" role="group" aria-label="견줘 보기" hidden><button type="button" id="withnap" aria-pressed="true">눈 붙이고</button><button type="button" id="nonap" aria-pressed="false">눈 안 붙이고</button></div>
     <label class="hide" for="pos">길 위의 위치</label>
     <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
     <div id="scene"></div>
@@ -121,7 +123,7 @@
   </section>
 
   <footer>
-    <p>길이 굽은 정도와 달린 시간으로 어림한 값이라 막힘, 급정거, 오르막은 들어 있지 않습니다. 선이 낮아도 졸리면 바로 가까운 휴게소나 졸음쉼터에 세우세요.</p>
+    <p>수면 시간, 일어난 시각, 출발 시각, 달린 시간, 길이 곧은 정도로 어림한 값입니다. 막히는 길과 그날의 몸 상태는 들어 있지 않으니, 선이 낮아도 졸리면 바로 가까운 휴게소나 졸음쉼터에 세우세요.</p>
     <details>
       <summary>어떻게 계산했나요</summary>
       <dl>
@@ -135,6 +137,8 @@
         <dd>한 곳에서 20분 멈춰 15분 눈 붙이는 것으로 칩니다. <a href="https://pubmed.ncbi.nlm.nih.gov/8936399/">운전 실험</a>에서 쉬기만 한 것은 효과가 없었고, <a href="https://pubmed.ncbi.nlm.nih.gov/9401427/">15분이 안 되는 낮잠</a>은 한 시간쯤 졸음을 줄였습니다. 그래서 눈을 붙여도 졸음 선이 바닥까지 내려가지 않게 했습니다. 얼마나 남길지는 이 앱이 정했습니다.</dd>
         <dt>깨어 있은 시간</dt>
         <dd>16시간이 넘으면 넘은 1시간을 45분 더 달린 것으로 치고, 도착 전에 20시간이 넘으면 운전을 말립니다. 근거: <a href="https://doi.org/10.1093/sleep/26.2.117">48명의 잠을 줄이거나 재우지 않고 잰 실험</a>, <a href="https://rosap.ntl.bts.gov/view/dot/40418">졸음 사고 운전자 조사</a>. 45분은 이 앱이 정한 값입니다.</dd>
+        <dt>기억하는 것</dt>
+        <dd>고른 출발 도시와 여행지, 수면 시간은 이 브라우저에만 남겨 다음에 그대로 엽니다. 내 위치는 남기지 않습니다.</dd>
         <dt>그림</dt>
         <dd>가는 길은 실제 풍경이 아니라 땅 높이, 바다, 시각, 굽은 정도로 그렸습니다. 도착지는 땅 모양, 바다, 길, 건물 자리만 실제 자료를 따르고, 높낮이는 키웠으며 건물과 나무, 바위의 생김새는 꾸몄습니다.</dd>
       </dl>

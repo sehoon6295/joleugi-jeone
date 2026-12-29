@@ -147,14 +147,16 @@
     c = (c + (nap < 0 ? 0 : REST * nap)) % 1440;
     const nod = l.drive[m] >= drowsyCut;
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
-    const next = h.drive.map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0];
+    const next = h.drive.map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0], stop = route.rests.find((r) => stops.has(r[0]) && r[0] > m);
+    const away = (at) => dur(run && at - m >= 10 ? Math.floor((at - m) / 10) * 10 : at - m); // 달리는 동안에는 숫자가 어지럽게 바뀌지 않게 10분 단위로 적는다
     const say = nap >= 0 ? (nap < 0.8 ? `${NAP}분 눈 붙이는 중이에요.` : noGo() ? '아직 졸려요. 더 자야 해요.' : '잠이 좀 깼어요. 다시 출발해요.')
       : into ? `${into[1]}에 들어가고 있어요.`
       : !run && stops.has(m) ? `여기서 ${NAP}분 눈 붙이고 가요.`
      : nod && noGo() ? (sleep < TOO_LITTLE ? '잠이 모자라 계속 졸려요.' : '너무 오래 깨어 있어 졸려요.')
       : nod ? `${late || '졸리기 쉬워요.'} 말을 걸어 주세요.`
      : noGo() ? '자고 나서 출발하세요.'
-      : next === undefined ? '도착할 때까지 졸릴 걱정 없어요.' : `${dur(next - m)}은 졸릴 걱정 없어요.`;
+      : stop && !(next < stop[0]) ? `${stop[1]}까지 ${away(stop[0])}`
+      : next !== undefined ? `졸리기 쉬운 구간까지 ${away(next)}` : '남은 길에 졸리기 쉬운 구간은 없어요.';
     if (seen === 'end') { btn.classList.add('off'); btn.disabled = true; }
     put('where', seen === 'end' ? data.places[$('to').value].name : rest ? rest[1] : roadAt(m) || (m ? '이름 없는 길' : '출발'));
     put('here', seen === 'end' ? `${clock(route.min)}에 도착해요.` : say);
@@ -233,6 +235,25 @@
     };
     run = requestAnimationFrame(step);
   }
+  // 눈 붙이고 갈 때와 안 붙이고 갈 때를 바꿔 본다. 달라지는 곳 조금 앞에서 바로 달린다.
+  let aside = null; // 안 붙이고 가 보는 동안 치워 둔, 고른 곳
+  function compare(rest) {
+    halt(); back();
+    if (rest) { auto = aside ? aside.auto : true; stops.clear(); if (aside) aside.at.forEach((m) => stops.add(m)); aside = null; }
+    else { if (stops.size) aside = { auto, at: [...stops] }; auto = false; stops.clear(); }
+    render();
+    const at = rest ? Math.min(...stops) - 100 / pace() : hard(lines()).drive[0].a - 45 / pace();
+    cur = Math.max(0, Math.round(at));
+    goTop('stage');
+    if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+    else { cur = rest ? Math.min(...stops) : hard(lines()).drive[0].a; moveCar(); }
+  }
+  function drawCompare() {
+    if (stops.size) aside = null;
+    $('both').hidden = noGo() || !strain(route) || !(stops.size || aside || planned().length);
+    $('withnap').setAttribute('aria-pressed', stops.size > 0);
+    $('nonap').setAttribute('aria-pressed', !stops.size);
+  }
   async function openStage() {
     try {
       const { createStage } = await import('./scene.js');
@@ -254,9 +275,9 @@
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
-      : left ? `${n ? `${times} 눈 붙여도` : '눈을 붙이지 않으면'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
+      : left ? `${n ? `${times} 눈 붙여도` : planned().length ? '눈을 붙이지 않으면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
       : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
-      : '졸음 걱정 없이 갈 수 있어요';
+      : '졸리기 쉬운 구간이 없어요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
     put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `안 붙이면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
@@ -393,6 +414,17 @@
   const routesOf = (p) => ($('from').value === 'here' ? here && here.routes[p] : data.routes[`${$('from').value}-${p}`]);
   const current = () => routesOf($('to').value) || [];
 
+  // ---- 지난번에 고른 값 ----
+  // 출발 도시, 여행지, 수면 시간만 이 브라우저에 남긴다. 내 위치와 시각은 남기지 않는다.
+  const KEEP = 'joleugi-jeone';
+  function keep() { try { localStorage.setItem(KEEP, JSON.stringify({ from: lastFrom, to: $('to').value, sleep })); } catch (e) { /* 저장을 막아 둔 브라우저 */ } }
+  function kept() {
+    try {
+      const k = JSON.parse(localStorage.getItem(KEEP));
+      return k && data.origins[k.from] && Number.isInteger(k.sleep) && k.sleep >= 0 && k.sleep <= 12 ? k : null;
+    } catch (e) { return null; }
+  }
+
   // ---- 내 위치에서 출발 ----
   let here = null, rests = null, job = 0, lastFrom = 'seoul';
   const NOTE = '내 위치는 약 100m 단위로 뭉뚱그려 길찾기 서버(OSRM)에 보내고, 이 앱에는 저장하지 않아요.';
@@ -430,7 +462,7 @@
   }
   async function choose(relocate) {
     const id = ++job, from = $('from').value;
-    if (from !== 'here') { lastFrom = from; if (relocate) fillTo(); busy(false); note(''); pickRoute(0); return; }
+    if (from !== 'here') { lastFrom = from; if (relocate) fillTo(); busy(false); note(''); pickRoute(0); keep(); return; }
     note(NOTE);
     try {
       if (relocate || !here) {
@@ -447,6 +479,7 @@
       if (id !== job) return;
       busy(false);
       pickRoute(0);
+      keep();
       askMates(id);
     } catch (e) {
       if (id !== job) return;
@@ -481,10 +514,10 @@
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 7);
-    drawSummary(l, h); drawMate(); drawScene(l, h); drawRests(h); drawAI(); feed();
+    drawSummary(l, h); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); feed();
   }
   function pickRoute(i) {
-    route = current()[i]; stops.clear(); auto = true; showAll = false;
+    route = current()[i]; stops.clear(); auto = true; showAll = false; aside = null;
     $('pos').max = route.min - 1; cur = 0; halt();
     render();
   }
@@ -578,12 +611,15 @@
       return;
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
+    const old = kept();
+    if (old) { lastFrom = old.from; sleep = old.sleep; }
     $('sleep').replaceChildren(...Array.from({ length: 13 }, (_, h) => new Option(`${h}시간`, h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();
     const ask = new URLSearchParams(location.search);
-    open(ask.get('to'), ask.get('from')) || open(document.documentElement.dataset.to) || open('jirisan');
+    // 질문 페이지(#picks)는 그 질문의 여행지를, 첫 화면은 지난번에 고른 여행지를 연다
+    open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
     document.querySelectorAll('#fact a[data-to], #picks a[data-to]').forEach((a) => {
       a.onclick = (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -598,7 +634,7 @@
     });
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
-    let ownTime = false;
+    let ownTime = sleep !== 7;
     for (const id of ['dep', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
@@ -613,8 +649,10 @@
     $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
     $('pos').oninput = () => { halt(); back(); cur = +$('pos').value; moveCar(); };
     $('play').onclick = play;
+    $('withnap').onclick = () => compare(true);
+    $('nonap').onclick = () => compare(false);
     for (const k of ['ride', 'map', 'end']) $(`v-${k}`).onclick = () => { if (k === 'end' && run) halt(); look(k); moveCar(); };
-    $('sleep').onchange = () => { sleep = +$('sleep').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
+    $('sleep').onchange = () => { sleep = +$('sleep').value; keep(); if ($('from').value !== 'here') note(''); if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('herebtn').onclick = () => { const m = +$('herebtn').dataset.at; auto = false; stops.has(m) ? stops.delete(m) : stops.add(m); render(); };
     let downX = 0;
     const drag = (e) => {
@@ -633,6 +671,7 @@
     $('scene').addEventListener('pointerdown', drag);
     $('scene').addEventListener('pointermove', drag);
     pickRoute(0);
+    if (old) note('지난번 값이에요. 오늘 잔 시간으로 바꿔 주세요.');
     openStage();
     new ResizeObserver(() => { if (route && Math.abs($('scene').clientWidth - W) > 1) drawScene(view.l, view.h); }).observe($('scene'));
   }
