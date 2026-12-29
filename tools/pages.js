@@ -1,7 +1,7 @@
 // 질문별 페이지(q/*.html)와 첫 화면(index.html)의 글을 만든다. index.html 이 틀이다.
 // build.html 을 열고 콘솔에서 pages() 를 부른다. AI 답(data/genrank.json)이나 길(data/routes.json)을 새로 만든 뒤에 다시 부른다.
 // tools/places.json 의 site 에 공개 주소를 적으면 canonical, og:url, sitemap.xml 도 만든다.
-const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시에 출발, 7시간 잔 사람
+const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시에 출발, 7시간 이상 잔 사람
 
 // 질문마다 AI가 추천한 곳과 그 길. 공유 그림(share.js)도 같은 것을 쓴다.
 function asksOf({ conf, said, data }) {
@@ -107,7 +107,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="list">${rest.map((a) => `
       <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}</p></li>`).join('')}
     </ul>` : ''}
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${sleepy}곳은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳이고, ${drives.length}곳에 제주와 서울에서 가까운 곳은 넣지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
+    <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${sleepy}곳은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳이고, ${drives.length}곳에 제주와 서울에서 가까운 곳은 넣지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
@@ -161,7 +161,7 @@ function makePages({ template, conf, said, data }) {
     <p>${lead(a)}${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
     </ul>
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 ${source(a)}, ${week}</p>
+    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 ${source(a)}, ${week}</p>
   </section>
   `);
     h = put(h, 'asks', askList(a));

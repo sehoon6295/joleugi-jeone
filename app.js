@@ -5,9 +5,10 @@
   const { debt, REST, long, total, drowsyCut } = Engine;
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   const { LONG_UP, TOO_LONG } = Engine;
+  const FULL = 7; // 충분히 잔 것. 사고 연구에서 7~9시간이 기준이고 10시간 이상도 뚜렷한 차이가 없어 하나로 묶는다
   const NAP = 15; // 멈춘 REST분 가운데 눈 붙이는 시간
 
-  let data, said = null, route, sleep = 7, wake = null, showAll = false;
+  let data, said = null, route, sleep = FULL, wake = null, showAll = false;
   const stops = new Set();
   let auto = true; // 눈 붙일 곳을 앱이 골라 담는 중인지. 직접 넣거나 빼면 그 뒤로는 고른 대로 둔다
 
@@ -346,7 +347,7 @@
     const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
    $('resth').textContent = auto && stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙이기 좋은 곳';
-    $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
+    $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
       : !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.'
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 풀리지 않아요.'
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 풀리지 않아요.'
@@ -468,7 +469,7 @@
   function kept() {
     try {
       const k = JSON.parse(localStorage.getItem(KEEP));
-      return k && data.origins[k.from] && Number.isInteger(k.sleep) && k.sleep >= 0 && k.sleep <= 12 ? k : null;
+      return k && data.origins[k.from] && Number.isInteger(k.sleep) && k.sleep >= 0 ? { ...k, sleep: Math.min(FULL, k.sleep) } : null;
     } catch (e) { return null; }
   }
 
@@ -544,13 +545,12 @@
     if (auto) { stops.clear(); planned().forEach((m) => stops.add(m)); }
     const l = lines(), h = hard(l);
     const early = Math.round(debt(sleep) / 5) * 5;
-    $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
+    $('sleepmsg').hidden = sleep === FULL;
     $('sleepmsg').classList.toggle('warn', sleep <= TOO_LITTLE); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요.`
       : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸려요.`
-      : sleep < 7 ? `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`
-      : '10시간 넘게 자도 7~9시간과 같게 계산해요.';
-    if (auto && stops.size && sleep < 7) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
+      : `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`;
+    if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     if (wake === null) $('wake').value = `${String(Math.floor(wakeMin() / 60)).padStart(2, '0')}:${String(wakeMin() % 60).padStart(2, '0')}`;
     const up = upAt(), woke = `${hm(wakeMin())}에 일어났다면`;
@@ -662,7 +662,7 @@
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
     const old = kept();
     if (old) { lastFrom = old.from; sleep = old.sleep; }
-    $('sleep').replaceChildren(...Array.from({ length: 13 }, (_, h) => new Option(`${h}시간`, h, h === sleep, h === sleep)));
+    $('sleep').replaceChildren(...Array.from({ length: FULL + 1 }, (_, h) => new Option(`${h}시간${h === FULL ? ' 이상' : ''}`, h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
     fillTo();
@@ -683,7 +683,7 @@
     });
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
-    let ownTime = sleep !== 7;
+    let ownTime = sleep !== FULL;
     for (const id of ['dep', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
