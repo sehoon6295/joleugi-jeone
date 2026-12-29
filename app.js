@@ -140,7 +140,7 @@
     const goal = nap >= 0 || into ? null : bays.find((b) => ahead(b[0]) > EXIT);
     btn.classList.toggle('off', !goal);
     btn.disabled = !goal;
-    if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', on ? goal[1] : '다음 쉴 곳'); put('heredo', on ? '빼기' : '담기'); }
+    if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', goal[1].replace(/\s*\(.*\)$/, '')); put('heredo', on ? '빼기' : '담기'); }
     let c = depMin() + cur;
     stops.forEach((s) => { if (s < cur) c += REST; });
     if (seen === 'end') c = depMin() + route.min + stops.size * REST; // 도착지는 도착하는 시각의 하늘로
@@ -257,7 +257,7 @@
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
-      : left ? `${n ? `${times} 쉬어도` : '쉬지 않으면'} ${dur(left)}은 졸릴 수 있어요`
+      : left ? `${n ? `${times} 쉬어도` : '쉬지 않으면'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
       : plain ? (n === 1 ? `${names[0]}에서 한 번 쉬어 가세요` : `${names[0]}부터 ${times} 쉬어 가세요`)
       : sway ? '졸음보다 멀미를 조심하세요' : '편하게 갈 수 있는 길이에요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
