@@ -129,11 +129,11 @@ function mapScene(relief) {
     const rim = new T.BufferGeometry();
     rim.setAttribute('position', new T.Float32BufferAttribute(sp, 3)); rim.setAttribute('color', new T.Float32BufferAttribute(sc, 3)); rim.setIndex(si);
     hold.add(new T.Mesh(rim, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
-    // 길. 조심할 구간에 색을 칠한다. 둘이 겹치면 가운데가 멀미, 테두리가 졸음이다.
+    // 길. 졸리기 쉬운 구간에 색을 칠한다.
     pts = r.pts.map(([lon, lat]) => [wx(lon), Math.max(0, g.sample(lon, lat, up)) + 0.06, wz(lat)]);
-    const m = (i) => i / 2, inside = (l, x) => l.some((s) => x >= s.a && x <= s.b), hot = { d: C('#2f62a3'), s: C('#c93f28'), n: C('#2b332e'), w: C('#ffffff') };
-    hold.add(ribbon(pts, 0.2, pts.map((_, i) => (inside(r.hard.drive, m(i)) && inside(r.hard.side, m(i)) ? hot.d : hot.w)), 4));
-    hold.add(ribbon(pts.map((p) => [p[0], p[1] + 0.005, p[2]]), 0.115, pts.map((_, i) => (inside(r.hard.side, m(i)) ? hot.s : inside(r.hard.drive, m(i)) ? hot.d : hot.n)), 5));
+    const m = (i) => i / 2, inside = (l, x) => l.some((s) => x >= s.a && x <= s.b), hot = { d: C('#2f62a3'), n: C('#2b332e'), w: C('#ffffff') };
+    hold.add(ribbon(pts, 0.2, pts.map(() => hot.w), 4));
+    hold.add(ribbon(pts.map((p) => [p[0], p[1] + 0.005, p[2]]), 0.115, pts.map((_, i) => (inside(r.hard.drive, m(i)) ? hot.d : hot.n)), 5));
     ends[0].position.set(...pts[0]); ends[1].position.set(...pts[pts.length - 1]);
     az = 0;
   }
@@ -452,7 +452,7 @@ function rideScene(relief) {
   // 깜빡이
   const amber = new T.MeshBasicMaterial({ color: '#ffb02e' }), blink = [-1, 1].map((x) => { const g = new T.Group(); for (const z of [1.99, -1.97]) { const b = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.06), amber); b.position.set(x * 0.7, 0.88, z); g.add(b); } car.add(g); return g; });
 
-  // 굽은 길 모양. 흔들림이 클수록 좌우로 크게 휜다.
+  // 굽은 길 모양. 길이 많이 꺾일수록 좌우로 크게 휜다.
   const W1 = 34, W2 = 57;
   const f = (u) => Math.sin(u / W1) + 0.8 * Math.sin(u / W2 + 1.3), df = (u) => Math.cos(u / W1) / W1 + (0.8 * Math.cos(u / W2 + 1.3)) / W2, ddf = (u) => -Math.sin(u / W1) / W1 ** 2 - (0.8 * Math.sin(u / W2 + 1.3)) / W2 ** 2;
   let r = null, land = [], shore = [], fast = [], steep = [], K = 3;
@@ -477,12 +477,12 @@ function rideScene(relief) {
     }
     land = blur(raw, 3); shore = blur(sh, 2);
     // 산길: 둘레 땅이 높고 길이 굽은 곳
-    steep = blur(land.map((x, i) => (r.fast[i] ? 0 : clamp((x - 220) / 250, 0, 1) * clamp((r.side[i] - 0.12) / 0.25, 0, 1))), Math.max(1, Math.round(10 / K)));
+    steep = blur(land.map((x, i) => (r.fast[i] ? 0 : clamp((x - 220) / 250, 0, 1) * clamp((r.bend[i] - 0.12) / 0.25, 0, 1))), Math.max(1, Math.round(10 / K)));
   }
   return {
     scene, cam, setRoute,
     place(m, w, h, sk, calm) {
-      const D = m * K, bend = Math.max(0.1, at(r.side, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
+      const D = m * K, bend = Math.max(0.1, at(r.bend, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
       const cx = (s) => bend * (f(D + s) - f(D) - df(D) * s), dx = (s) => bend * (df(D + s) - df(D));
       // 앞쪽 s만큼 떨어진 곳이 고속도로인지(0~1), 산길인지(0~1), 길의 반폭
       const hw = (s) => at(fast, (D + s) / K), mt = (s) => at(steep, (D + s) / K), half = (s) => 4 + hw(s) * 3.7 - mt(s) * 0.7;

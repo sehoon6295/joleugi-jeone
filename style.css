@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   --bg: #f5f6f1; --panel: #ffffff; --ink: #1b2820; --soft: #56645b; --line: #dce1d7; --dot: #7d8b81; --track: #e9ece4;
-  --drive: #2f62a3; --side: #c93f28; --road: #2b332e; --lane: #f2c230; --mark: #f2c230;
+  --drive: #2f62a3; --road: #2b332e; --lane: #f2c230; --mark: #f2c230;
   --glass: #ffffff; --edge: #1d2b22; --pick: #1d2b22; --pickink: #ffffff; --warn: #a32c17;
   --sign: #0a6446; --signin: #ffffff; --signsoft: #c3e2d5; --signline: rgba(255, 255, 255, .28); --tint: #dfece4; --tintink: #0a5239;
 }
@@ -9,7 +9,7 @@
   :root {
     color-scheme: dark;
     --bg: #1a222d; --panel: #253040; --ink: #f1efe6; --soft: #b3bbc3; --line: #394555; --dot: #93a0ae; --track: #35414f;
-    --drive: #69a7ea; --side: #ee7558; --road: #3b485a;
+    --drive: #69a7ea; --road: #3b485a;
     --glass: #f1efe6; --edge: #0b1016; --pick: #f1efe6; --pickink: #1a222d; --warn: #ffb39f;
     --sign: #0d6a4b; --tint: #2b4a42; --tintink: #c8eadb;
   }
@@ -71,14 +71,13 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 #say { font-size: 15px; color: var(--soft); }
 #answer { margin-top: 1px; min-height: 1.34em; }
 #answer.warn { color: var(--warn); }
-#sum { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) minmax(0, 1fr); margin-top: 14px; }
+#sum { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 14px; }
 #sum div { min-width: 0; padding: 0 8px 0 12px; border-left: 1px solid var(--line); }
 #sum div:first-child { padding-left: 0; border-left: 0; }
 #sum dd { min-height: 46px; }
 #sum dt { font-size: 13px; line-height: 1.5; color: var(--soft); white-space: nowrap; }
 #sum dt i { display: inline-block; width: 14px; height: 4px; margin-right: 5px; border-radius: 2px; vertical-align: 3px; }
 i.drive { background: var(--drive); }
-i.side { background: var(--side); }
 #sum b { display: block; font-size: 19px; line-height: 1.4; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #sum span { display: block; font-size: 13px; line-height: 1.45; letter-spacing: -.02em; color: var(--soft); }
 #dawn { margin-top: 14px; font-size: 15px; color: var(--soft); }
@@ -126,11 +125,10 @@ i.side { background: var(--side); }
 .key i { border-radius: 50%; background: var(--dot); width: 9px; height: 9px; }
 .key i.ln { width: 14px; height: 4px; border-radius: 2px; }
 .key i.ln.drive { background: var(--drive); }
-.key i.ln.side { background: var(--side); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
 .key i.bar { width: 9px; height: 12px; border-radius: 2px 2px 0 0; background: var(--dot); opacity: .4; }
-[data-busy] :is(#answer, #sum, #mate, #scene, #stage, .key, .near, #alt) { opacity: .25; }
+[data-busy] :is(#answer, #sum, #mate, #scene, #stage, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
 [data-fail] :is(#go, .show, .near, #sum, #ai) { display: none; }
 
@@ -148,7 +146,7 @@ i.side { background: var(--side); }
 #rests button[aria-pressed="true"] .s { background: var(--mark); color: #1d2b22; box-shadow: none; }
 #restbtns { display: flex; flex-wrap: wrap; gap: 0 20px; }
 #more, #auto { min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
-#pill, #gomsg { margin-top: 6px; font-size: 14px; color: var(--soft); }
+#gomsg { margin-top: 6px; font-size: 14px; color: var(--soft); }
 /* 다음 할 일. 휴대폰에서는 제자리에 닿을 때까지 화면 아래에 붙어 있다 */
 #go { position: sticky; bottom: 0; z-index: 5; margin: 10px -20px 0; padding: 8px 20px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); box-shadow: 0 -1px var(--line); }
 #golink { display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 8px 18px; border-radius: 16px; background: var(--sign); color: var(--signin); font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; }
@@ -168,10 +166,8 @@ i.side { background: var(--side); }
 .bar { display: flex; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .bar i { display: block; height: 100%; }
 .bar i + i { box-shadow: inset 2px 0 var(--panel); }
-#matebtn, #altbtn { flex: none; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--tint); color: var(--tintink); font-weight: 700; }
+#matebtn { flex: none; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--tint); color: var(--tintink); font-weight: 700; }
 #matebtn { width: 100%; margin-top: 16px; }
-#alt { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: var(--panel); }
-#alt p { color: var(--soft); font-size: 15px; }
 
 /* 여행지 고르기 창. 휴대폰에서는 아래에서 올라온다 */
 #pick { width: 100%; max-width: 560px; height: min(86dvh, 720px); max-height: none; margin: auto auto 0; padding: 18px 0 0; border: 0; border-radius: 22px 22px 0 0; background: var(--panel); color: var(--ink); overflow: hidden; }

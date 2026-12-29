@@ -1,15 +1,14 @@
 // 링크를 공유할 때 뜨는 그림(og/*.png, 1200x630). share.html 이 그리고, share.ps1 이 파일로 저장한다.
-// 그래프는 꾸민 것이 아니라 그 질문에서 조심할 시간이 가장 긴 길을 앱과 같은 계산으로 그린 것이다. 첫 화면 그림은 졸음과 멀미가 모두 긴 길로 그린다.
+// 그래프는 꾸민 것이 아니라 그 질문에서 졸리기 쉬운 시간이 가장 긴 길을 앱과 같은 계산으로 그린 것이다.
 const SHARE_W = 1200, SHARE_H = 630;
-const INK = '#1d2b22', PAPER = '#f4f6f0', ROADC = '#2b332e', LANE = '#f2c230', BLUE = '#2f62a3', RED = '#c93f28';
+const INK = '#1d2b22', PAPER = '#f4f6f0', ROADC = '#2b332e', LANE = '#f2c230', BLUE = '#2f62a3';
 const FONT = '"Pretendard Variable"';
 
 function shareCards({ conf, said, data }) {
   const asks = asksOf({ conf, said, data });
   const all = asks.flatMap((a) => a.spots).filter((s) => s.from === 'seoul');
-  const both = (s) => Math.min(s.s.drive, s.s.side);
-  return [
-    { file: 'home', lines: ['가는 길 어디서 졸리고', '어디서 멀미할까'], spot: [...all].sort((p, q) => both(q) - both(p) || q.all - p.all)[0] },
+ return [
+    { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: [...all].sort((p, q) => q.all - p.all)[0] },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '어디가 편할까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, from: data.origins[c.spot.from], route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
@@ -17,21 +16,18 @@ function shareCards({ conf, said, data }) {
 function drawShare(card, week) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
   cv.width = SHARE_W; cv.height = SHARE_H;
-  const { route: r, spot } = card, { drowsyCut, bigCut, long } = Engine;
+  const { route: r, spot } = card, { drowsyCut, long } = Engine;
   const BASE = 500, TOP = 300, L = 0, last = Math.max(1, r.min - 1);
   const X = (m) => L + (m / last) * (SHARE_W - 2 * L), Y = (v) => BASE - v * (BASE - TOP);
-  // 앱의 그래프처럼, 조심할 기준이 둘 다 가운데 높이에 오게 맞추고 앞뒤 몇 분을 섞어 매끈하게 한다
+  // 앱의 그래프처럼, 조심할 기준이 가운데 높이에 오게 맞추고 앞뒤 몇 분을 섞어 매끈하게 한다
   const level = (v, cut) => (v < cut ? (v / cut) * 0.5 : 0.5 + ((v - cut) / (1 - cut)) * 0.5);
   const soft = (line, cut) => line.map((_, i) => {
     let sum = 0, all = 0;
     for (let k = Math.max(0, i - 6); k <= Math.min(line.length - 1, i + 6); k++) { const w = Math.exp(-((k - i) ** 2) / 10); sum += level(line[k], cut) * w; all += w; }
     return sum / all;
   });
-  const drive = Engine.drowsy(r, WHO), side = Engine.sway(r);
-  const kinds = [
-    { name: '졸음', color: BLUE, line: soft(drive, drowsyCut), hard: long(drive, drowsyCut, 5) },
-    { name: '멀미', color: RED, line: soft(side, bigCut), hard: long(side, bigCut, 3) },
-  ];
+  const drive = Engine.drowsy(r, WHO);
+  const kinds = [{ name: '졸음', color: BLUE, line: soft(drive, drowsyCut), hard: long(drive, drowsyCut, 5) }];
 
   g.fillStyle = PAPER; g.fillRect(0, 0, SHARE_W, SHARE_H);
   const trace = (line, a, b) => { for (let i = a; i < b; i++) g[i === a ? 'moveTo' : 'lineTo'](X(i), Y(line[i])); };
@@ -107,7 +103,7 @@ async function shares() {
   const [conf, said, data] = await Promise.all([get('places.json'), get('../data/genrank.json'), get('../data/routes.json')]);
   const cards = shareCards({ conf, said, data });
   // 글꼴은 쓰는 글자만큼 나눠 받는다. 못 받으면 다른 글꼴로 그리지 말고 멈춘다.
-  const text = '꾸벅꿀렁졸음멀미오전출발기준추천지출처GenRank.com,0123456789월일주에서까지 ' + cards.map((c) => c.lines.join('') + c.from + c.spot.name).join('');
+  const text = '꾸벅꿀렁졸음오전출발기준추천지출처GenRank.com,0123456789월일주에서까지 ' + cards.map((c) => c.lines.join('') + c.from + c.spot.name).join('');
   for (const w of [500, 700, 800]) if (!(await document.fonts.load(`${w} 40px ${FONT}`, text)).length) throw new Error('font not loaded');
   return cards.map((c) => ({ file: c.file, src: drawShare(c, said.week) }));
 }

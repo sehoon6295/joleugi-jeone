@@ -1,4 +1,4 @@
-// 길 하나를 받아 분 단위로 "옆자리 멀미"와 "운전자 졸음"의 바탕값을 계산한다.
+// 길 하나를 받아 분 단위로 "운전자 졸음"의 바탕값을 계산한다.
 // 미리 계산할 때(tools/build.html)와 앱에서 바로 계산할 때 같은 코드를 쓴다.
 (function (global) {
   const R = 6371000, rad = (x) => (x * Math.PI) / 180;
@@ -7,60 +7,6 @@
   const heading = (a, b) => Math.atan2(rad(b[0] - a[0]) * Math.cos(rad(a[1])), rad(b[1] - a[1]));
   const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t));
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-
-  // 옆으로 번갈아 쏠리는 세기(1초 간격, 제곱값). 교차로 회전은 뺀다.
-  function swaySquares(route) {
-    const STEP = 10, CAP = 3; // 10m 간격, 옆 쏠림은 3m/s²까지 감속한다고 본다
-    const g = route.geometry.coordinates, an = route.legs[0].annotation;
-    const turns = route.legs[0].steps
-      .filter((s) => (!/new name|continue|notification|depart/.test(s.maneuver.type) || /left|right|uturn/.test(s.maneuver.modifier || '')) && !/slight/.test(s.maneuver.modifier || ''))
-      .map((s) => s.maneuver.location);
-    const cum = [0];
-    for (let i = 1; i < g.length; i++) cum.push(cum[i - 1] + dist(g[i - 1], g[i]));
-    const n = Math.floor(cum[cum.length - 1] / STEP), P = [], V = [];
-    let j = 0;
-    for (let k = 0; k <= n; k++) {
-      const s = k * STEP;
-      while (j < g.length - 2 && cum[j + 1] < s) j++;
-      const seg = cum[j + 1] - cum[j] || 1, t = clamp((s - cum[j]) / seg, 0, 1);
-      P.push([g[j][0] + (g[j + 1][0] - g[j][0]) * t, g[j][1] + (g[j + 1][1] - g[j][1]) * t]);
-      V.push(clamp((an.distance[j] || seg) / (an.duration[j] || 1), 2, 33));
-    }
-    const skip = new Uint8Array(n + 1);
-    let from = 0;
-    for (const m of turns) {
-      let bi = from, bd = 1e9;
-      for (let k = from; k <= n; k++) {
-        const d = Math.abs(P[k][0] - m[0]) + Math.abs(P[k][1] - m[1]);
-        if (d < bd) { bd = d; bi = k; }
-        if (bd < 2e-4 && d > 5e-3) break;
-      }
-      for (let k = Math.max(0, bi - 6); k <= Math.min(n, bi + 6); k++) skip[k] = 1;
-      from = bi;
-    }
-    const sec = [];
-    let T = 0;
-    for (let k = 0; k <= n; k++) {
-      const w = Math.max(3, Math.round((V[k] * 2) / STEP));
-      let v = V[k], a = 0;
-      if (k >= w && k + w <= n) {
-        const th = wrap(heading(P[k], P[k + w]) - heading(P[k - w], P[k])), q = Math.abs(th) / (w * STEP);
-        if (v * v * q > CAP) v = Math.sqrt(CAP / q);
-        v = Math.max(v, 4);
-        a = skip[k] ? 0 : Math.min(CAP, v * v * q) * Math.sign(th);
-      }
-      const e = T + STEP / v;
-      for (let u = Math.ceil(T); u < e; u++) sec[u] = a;
-      T = e;
-    }
-    const N = sec.length, ps = [0], out = [];
-    for (let i = 0; i < N; i++) ps.push(ps[i] + (sec[i] || 0));
-    for (let i = 0; i < N; i++) {
-      const lo = Math.max(0, i - 15), hi = Math.min(N, i + 16), h = (sec[i] || 0) - (ps[hi] - ps[lo]) / (hi - lo);
-      out.push(h * h);
-    }
-    return out;
-  }
 
   const cleanName = (s) => s.replace(/\s*[A-Za-z][A-Za-z\s]*$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+\S+\s*방[향면]$/, '').replace(/\s+/g, '').replace(/(쉼터|휴게소)방향$/, '$1');
 
@@ -138,11 +84,6 @@
 
   function analyze(route, rests) {
     const leg = route.legs[0], g = route.geometry.coordinates, M = Math.max(1, Math.round(route.duration / 60));
-    const q = swaySquares(route), sway = [];
-    for (let i = 0; i < M; i++) {
-      const s = q.slice(Math.floor((i / M) * q.length), Math.floor(((i + 1) / M) * q.length));
-      sway.push(Math.round(10 * Math.sqrt(s.reduce((x, y) => x + y, 0) / (s.length || 1))));
-    }
     // 단조로움: 앞뒤 5분 동안 길이 꺾인 정도와 갈림길 조작 수
     const turn = Array(M).fill(0), ops = Array(M).fill(0), du = leg.annotation.duration;
     let t = 0;
@@ -168,12 +109,12 @@
       return sum(ops) > 2.5 ? 10 : Math.round(clamp((560 - sum(turn)) / 360, 0.1, 1) * 100);
     });
     const r = restsOn(route, rests || [], M);
-    return { min: M, km: Math.round(route.distance / 1000), sway, mono, roads, rests: r.kept.map((x) => [x.min, x.name, +x.p[0].toFixed(5), +x.p[1].toFixed(5)]), line: lineOf(route, M), debug: r };
+    return { min: M, km: Math.round(route.distance / 1000), mono, roads, rests: r.kept.map((x) => [x.min, x.name, +x.p[0].toFixed(5), +x.p[1].toFixed(5)]), line: lineOf(route, M), debug: r };
   }
 
   const osrmUrl = (a, b) => `https://router.project-osrm.org/route/v1/driving/${a};${b}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2&steps=true`;
 
-  // ---- 졸음과 멀미의 높이 ----
+  // ---- 졸음의 높이 ----
   const REST = 20; // 한 번 멈추는 시간(분). 15분 눈 붙이고, 잠들고 깨는 데 5분을 더 둔다
   // 운전 실험에서 가만히 쉬기만 한 것은 효과가 없었고(Horne & Reyner 1996), 15분이 안 되는 낮잠은 한 시간쯤 졸음을 줄였다(Reyner & Horne 1997).
   // 그래서 눈을 붙여도 달린 시간이 0으로 돌아가지 않고 30분은 남는 것으로 본다. 30분은 이 앱이 정했다.
@@ -192,15 +133,8 @@
   // 그래서 20시간에 4시간 잔 것과 같은 180분이 되게 한다. 이 조사는 밤 시간대를 따로 빼지 않았고 앱은 밤을 따로 더하므로 낮춰 잡았다.
   const LONG_UP = 960, TOO_LONG = 1200;
   const worn = (up) => (Math.max(0, up - LONG_UP) * 180) / (TOO_LONG - LONG_UP);
-  const SWAY_MIN = 7, SWAY_BIG = 10, SWAY_TOP = 26, DROWSY = 0.75;
-  const drowsyCut = DROWSY / 1.25, bigCut = SWAY_BIG / SWAY_TOP; // 조심할 기준
-  // 0~1 높이
-  function sway(r) {
-    return r.sway.map((_, i) => {
-      const s = r.sway.slice(Math.max(0, i - 1), i + 2), m = s.reduce((x, y) => x + y, 0) / s.length;
-      return m < SWAY_MIN ? 0 : Math.min(1, m / SWAY_TOP);
-    });
-  }
+  const DROWSY = 0.75;
+  const drowsyCut = DROWSY / 1.25; // 조심할 기준
   // 하루 중 더 졸린 때. 한국도로공사 고속도로 사고 4,458건(2023~2025년) 가운데 졸음이 원인인 비율(%)을
   // 2시간 단위로 센 것이다. 세 해 모두 모양이 같았다. 난 사고 가운데 졸음의 몫이지 사고가 날 확률은 아니다.
   const CRASH = [27.0, 30.2, 29.9, 21.6, 13.1, 6.8, 14.0, 13.7, 10.9, 10.6, 12.5, 15.1];
@@ -241,8 +175,8 @@
   }
   const long = (line, cut, n) => spans(line, cut, 6).filter((s) => s.n >= n);
   const total = (h) => h.reduce((x, s) => x + s.n, 0);
-  // 눈 붙이지 않고 갈 때 조심할 시간(분)
-  const strain = (r, who) => ({ drive: total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5)), side: total(long(sway(r), bigCut, 3)) });
+  // 눈 붙이지 않고 갈 때 졸리기 쉬운 시간(분)
+  const strain = (r, who) => total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5));
 
   // 졸리기 전에 눈 붙일 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 눈 붙일 곳을 고르고, 없으면 구간 안의 첫 눈 붙일 곳을 고른다.
   // 눈 붙일 곳끼리는 60분 이상 떼고, 눈 붙이고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
@@ -280,13 +214,13 @@
     }
     return Object.values(out).sort((a, b) => b.own - a.own || b.n - a.n);
   }
-  // a 길보다 b 길이 편한지. 졸음과 멀미 어느 쪽도 5분 넘게 늘지 않고, 조심할 시간이 15분 이상 줄어야 한다.
+  // a 길보다 b 길이 편한지. 졸리기 쉬운 시간이 15분 이상 줄어야 한다.
   // same: 가는 시간이 20분 안쪽으로 비슷하다. 가까워서 줄어든 만큼(짧아진 분)을 빼고도 15분 이상 줄어야 한다.
   // 아니면 더 가까운 곳이고, 이때는 절반 이하로 줄어야 한다. 기준값은 앱이 정했다.
   const NEAR = 20, SAVE = 15;
   function better(a, b, who) {
-    const x = strain(a, who), y = strain(b, who), sum = x.drive + x.side, left = y.drive + y.side, closer = a.min - b.min, extra = sum - left - Math.max(0, closer);
-    if (closer < -NEAR || y.drive > x.drive + 5 || y.side > x.side + 5 || sum - left < SAVE) return null;
+    const sum = strain(a, who), left = strain(b, who), closer = a.min - b.min, extra = sum - left - Math.max(0, closer);
+    if (closer < -NEAR || sum - left < SAVE) return null;
     const same = closer <= NEAR && extra >= SAVE;
     return same || left <= sum / 2 ? { same, extra, left } : null;
   }
@@ -299,5 +233,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, CRASH, CRASH_TOP, sway, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, CRASH, CRASH_TOP, drowsy, long, total, strain };
 })(window);
