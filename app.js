@@ -271,6 +271,8 @@
   }
   // 눈 붙일 곳은 있는데 어디서 눈을 붙여도 졸음이 줄지 않는 때(잠이 모자라거나 한밤중)
   const noWay = () => route.rests.some(([m]) => m >= 20);
+  // 도착 직전에 눈 붙일 곳만 있어서 담지 않은 때
+  const nearEnd = () => Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0).length > 0;
   function drawRests(h) {
     const best = planned(), nap = auto ? best : planned([...stops]), good = new Set(nap), box = $('rests');
     const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
@@ -282,6 +284,7 @@
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 풀리지 않아요.'
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
+      : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
       : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
       : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover(nap)}`;
    box.innerHTML = '';

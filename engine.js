@@ -179,14 +179,15 @@
   const strain = (r, who) => total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5));
 
   // 졸리기 전에 눈 붙일 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 눈 붙일 곳을 고르고, 없으면 구간 안의 첫 눈 붙일 곳을 고른다.
-  // 눈 붙일 곳끼리는 60분 이상 떼고, 눈 붙이고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
-  const GAP = 60, VIA = 5;
+  // 눈 붙일 곳끼리는 60분 이상 떼고, 눈 붙이고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지.
+  // 도착까지 30분이 안 남은 곳도 고르지 않는다. 20분을 멈춰 그보다 적은 졸음을 줄이는 일이 많다. 60분, 5분, 30분은 앱이 정했다.
+  const GAP = 60, VIA = 5, TAIL = 30;
   const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
-  function plan(r, who, picked = []) {
+  function plan(r, who, picked = [], tail = TAIL) {
     const R = r.rests.map((x) => x[0]), out = [];
     while (picked.length + out.length < VIA) {
       const taken = [...picked, ...out], hard = long(drowsy(r, { ...who, at: new Set(taken) }), drowsyCut, 5);
-      const free = R.filter((x) => x >= 20 && taken.every((t) => Math.abs(t - x) >= GAP));
+      const free = R.filter((x) => x >= 20 && r.min - x >= tail && taken.every((t) => Math.abs(t - x) >= GAP));
       // x에서 눈 붙이고 나서 다음 눈 붙일 곳까지 남은 졸린 시간
       const after = (x) => { const to = Math.min(...taken.filter((t) => t > x)); return hard.reduce((n, s) => n + Math.max(0, Math.min(s.b, to) - Math.max(s.a, x)), 0); };
       let at;
