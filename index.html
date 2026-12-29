@@ -38,9 +38,9 @@
   <!--/fact-->
 
   <form id="trip" onsubmit="return false">
-    <div class="field"><label for="from">어디서</label><select id="from"></select></div>
-    <div class="field"><label for="tobtn" id="tolabel">어디로</label><button type="button" id="tobtn" aria-haspopup="dialog" aria-labelledby="tolabel tobtn">설악산</button><select id="to" hidden></select></div>
-    <div class="field when"><label for="dep">출발</label><select id="depday" aria-label="출발 날짜"><option value="0" selected>오늘</option><option value="1">내일</option></select><input id="dep" type="time" required></div>
+    <div class="field"><label for="from">출발지</label><select id="from"></select></div>
+    <div class="field"><label for="tobtn" id="tolabel">목적지</label><button type="button" id="tobtn" aria-haspopup="dialog" aria-labelledby="tolabel tobtn">설악산</button><select id="to" hidden></select></div>
+    <div class="field when"><label for="dep">출발 시각</label><select id="depday" aria-label="출발 날짜"><option value="0" selected>오늘</option><option value="1">내일</option></select><input id="dep" type="time" required></div>
     <div class="field when"><label for="wake">일어난 시각</label><select id="wakeday" aria-label="일어난 날짜"><option value="-1">어제</option><option value="0" selected>오늘</option></select><input id="wake" type="time"></div>
     <div class="field"><label for="sleep">수면 시간</label><select id="sleep"><option value="7">7시간 이상</option></select></div>
   </form>
