@@ -102,7 +102,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="list">${rest.map((a) => `
       <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 가장 편해요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}</p></li>`).join('')}
     </ul>` : ''}
-    <p class="src">막대는 졸음과 멀미를 조심할 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 잔 사람이 눈 붙이지 않고 갈 때입니다. 가장 많이 추천된 곳이 여럿이면 모두 견줬고, 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. ${week}</p>
+    <p class="src">막대는 졸음과 멀미를 조심할 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
