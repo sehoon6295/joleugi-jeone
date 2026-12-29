@@ -460,8 +460,10 @@ function rideScene(relief) {
     r = next; K = r.pace;
     land = Array(r.min).fill(120); shore = Array(r.min).fill(0);
     const blur = (a, w) => a.map((_, i) => { const l = a.slice(Math.max(0, i - w), i + w + 1); return l.reduce((x, y) => x + y, 0) / l.length; });
-    const slow = Math.max(1, Math.round(18 / K)); // 길 폭이 천천히 바뀌도록 앞뒤로 섞는 시간(분)
-    fast = blur(r.fast, slow); steep = Array(r.min).fill(0); curve = Array(r.min).fill(0);
+    // 길 폭과 달리는 차로가 천천히 바뀌도록 앞뒤로 섞는다. 한 번만 섞으면 꺾은선이 되어
+    // 차가 차로를 옮길 때 방향이 분 단위로 뚝뚝 바뀌므로, 절반 크기로 두 번 섞는다.
+    const slow = Math.max(1, Math.round(9 / K));
+    fast = blur(blur(r.fast, slow), slow); steep = Array(r.min).fill(0); curve = Array(r.min).fill(0);
     if (!r.pts) return;
     // 길이 휘는 정도. 앞뒤 2분 사이에 가는 방향이 얼마나 꺾이는지 본다. 0.64라디안부터 휘기 시작해
     // 1.4라디안에서 가장 크게 휜다(42개 길의 85%와 98% 자리). 모퉁이마다 화면이 튀지 않게 앞뒤 5분을 섞는다.

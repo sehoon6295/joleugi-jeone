@@ -24,9 +24,11 @@
     return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
   }
   // 주행 m분 지점의 시각. 그 전에 멈춘 시간을 더한다.
-  function clock(m, more = 0) {
+  // at은 멈춘 곳을 지났는지 가리는 자리다. 주행 중에는 소수점까지 있는 지금 위치를 넘겨야
+  // 눈 붙이기가 끝나는 순간 더한 시간이 잠깐 사라지지 않는다.
+  function clock(m, more = 0, at = m) {
     let t = depMin() + m + more;
-    stops.forEach((s) => { if (s < m) t += REST; });
+    stops.forEach((s) => { if (s < at) t += REST; });
     return hm(t);
   }
   // 받침에 맞는 조사
@@ -129,7 +131,7 @@
     $('pos').value = m;
     $('car').setAttribute('transform', `translate(${x} ${ROAD})`);
     $('now').setAttribute('x1', x); $('now').setAttribute('x2', x);
-    $('nowt').setAttribute('x', Math.max(54, Math.min(W - 54, X(cur))).toFixed(1)); $('nowt').textContent = clock(m, nap < 0 ? 0 : Math.floor(REST * nap));
+    $('nowt').setAttribute('x', Math.max(54, Math.min(W - 54, X(cur))).toFixed(1)); $('nowt').textContent = clock(m, nap < 0 ? 0 : Math.floor(REST * nap), cur);
     $('dot-drive').setAttribute('cx', x); $('dot-drive').setAttribute('cy', y.toFixed(1));
     const put = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
     const rest = nap >= 0 || !run ? restAt(m) : null, btn = $('herebtn');
