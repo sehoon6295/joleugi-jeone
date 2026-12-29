@@ -23,17 +23,20 @@
 </head>
 <body>
 <main>
+  <div class="plan">
+  <div class="side">
   <header><!--top-->
     <p class="home"><a href="../">꾸벅꿀렁</a></p>
-    <h1>바닷가 가는 길, 어디가 편할까</h1>
-    <p>AI가 추천한 곳까지, 어디서 졸리고 어디서 멀미할지 미리 봅니다.</p>
-  <!--/top--></header>
+    <h1>바닷가 가는&nbsp;길, 어디가 편할까</h1>
+      <!--/top--></header>
 
-  <!--fact--><!--/fact-->
+  <!--fact-->
+  <p id="fact"><a href="#picks">추천한 곳을 편한 길부터 보기</a></p>
+  <!--/fact-->
 
   <form id="trip" onsubmit="return false">
     <div class="field"><label for="from">어디서</label><select id="from"></select></div>
-    <div class="field"><label for="to">어디로</label><select id="to"></select></div>
+    <div class="field"><label for="tobtn" id="tolabel">어디로</label><button type="button" id="tobtn" aria-haspopup="dialog" aria-labelledby="tolabel tobtn">부산 광안리</button><select id="to" hidden></select></div>
     <div class="field"><label for="dep">출발</label><input id="dep" type="time" required></div>
     <div class="field"><label for="wake">일어난 시각</label><input id="wake" type="time"></div>
     <div class="field"><label for="sleep">수면 시간</label><select id="sleep"><option value="7">7시간</option></select></div>
@@ -42,20 +45,19 @@
   <p id="sleepmsg" aria-live="polite" hidden></p>
   <p id="wakemsg" aria-live="polite" hidden></p>
 
-  <section class="road" aria-labelledby="say">
-    <h2 id="say" aria-live="polite" aria-atomic="true">서울에서 부산 광안리까지 4시간 59분</h2>
+  <section class="road" aria-labelledby="answer">
+    <p id="say" aria-live="polite" aria-atomic="true">서울에서 부산 광안리까지 4시간 59분</p>
+    <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
     <dl id="sum">
-      <div><dt><i class="drive"></i>졸음</dt><dd id="sumdrive"></dd></div>
-      <div><dt><i class="side"></i>멀미</dt><dd id="sumside"></dd></div>
-      <div id="sumrest" hidden><dt><i class="rest"></i>쉴 곳</dt><dd><b id="restnames"></b> <a href="#near">바꾸기</a></dd></div>
+      <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
+      <div><dt><i class="side"></i>멀미 조심</dt><dd id="sumside"></dd></div>
+      <div><dt>도착</dt><dd id="sumend"></dd></div>
     </dl>
     <p id="dawn" hidden>밤 12시부터 아침 6시까지 난 고속도로 사고는 10건 중 3건이 졸음 때문이었어요. 낮에는 10건 중 1건이에요. <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사, 2023~2025년</a></p>
-    <div id="mate" hidden>
-      <h3 id="mateh"></h3>
-      <p id="matemsg"></p>
-      <button type="button" id="matebtn"></button>
-      <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general"></a></p>
-    </div>
+  </section>
+  </div>
+
+  <section class="show" aria-label="가는 길 미리 보기">
     <div id="stage" class="wait">
       <canvas id="view3d" aria-hidden="true"></canvas>
       <div class="lid top"></div><div class="lid low"></div>
@@ -67,12 +69,7 @@
     <label class="hide" for="pos">길 위의 위치</label>
     <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
     <div id="scene"></div>
-    <p class="key"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span><span id="keyplain" hidden><i class="dots"></i>쉬지 않을 때 졸음</span><span class="tip">자동차를 끌어 미리 가 보세요</span></p>
-  </section>
-
-  <section id="alt" hidden>
-    <div><h3 id="alth"></h3><p id="altmsg"></p></div>
-    <button type="button" id="altbtn"></button>
+    <p class="key"><span class="set"><span><i class="ln drive"></i>졸음</span><span><i class="ln side"></i>멀미</span><span id="keyplain" hidden><i class="dots"></i>쉬지 않을 때 졸음</span></span><span class="set"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span></span></p>
   </section>
 
   <section class="near" id="near">
@@ -81,37 +78,51 @@
     <ul id="rests"></ul>
     <div id="restbtns"><button type="button" id="more" aria-expanded="false" hidden></button><button type="button" id="auto" hidden></button></div>
     <p id="pill" hidden>먹는 멀미약은 보통 타기 30분에서 1시간 전에 먹습니다.</p>
-    <div id="go"><p id="gomsg"></p><a id="golink" target="_blank" rel="noopener">카카오맵에서 열기</a></div>
+    <p id="gomsg"></p>
+  </section>
+  <div id="go"><a id="golink" target="_blank" rel="noopener">카카오맵에서 열기</a></div>
+
+  <section id="mate" aria-labelledby="mateh" hidden>
+    <h3 id="mateh"></h3>
+    <p id="matesub"></p>
+    <div id="matemsg" class="bars"></div>
+    <button type="button" id="matebtn"></button>
+    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general"></a></p>
   </section>
 
+  <section id="alt" hidden>
+    <div><h3 id="alth"></h3><p id="altmsg"></p></div>
+    <button type="button" id="altbtn"></button>
+  </section>
+  </div>
   <!--picks-->
   <section id="picks">
-    <h3>AI가 추천한 바닷가, 편한 길부터</h3>
-    <p>서울에서 차로 가는 곳 중 AI가 가장 많이 추천한 곳은 강릉 경포, 부산 광안리, 부산 해운대지만, 서울에서 가장 편한 길은 인천 을왕리 가는 길입니다. 졸음과 멀미를 조심할 시간이 강릉 경포는 1시간 6분, 인천 을왕리는 없습니다. 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때로 계산했습니다.</p>
+    <h2>AI가 추천한 바닷가, 편한 길부터</h2>
+    <p>서울에서 차로 가는 곳 중 AI가 가장 많이 추천한 곳은 강릉 경포, 부산 광안리, 부산 해운대지만, 서울에서 가장 편한 길은 인천 을왕리 가는 길입니다. 졸음과 멀미를 조심할 시간이 강릉 경포는 1시간 6분, 인천 을왕리는 없습니다.</p>
     <ul class="list">
-      <li><a href="?to=eurwangni&amp;from=seoul" data-to="eurwangni" data-from="seoul"><span><b>인천 을왕리</b><small>1시간, AI 답 6편 중 3편 추천</small></span><span class="care">편한 길</span></a></li>
-      <li><a href="?to=daecheon&amp;from=seoul" data-to="daecheon" data-from="seoul"><span><b>보령 대천해수욕장</b><small>2시간 10분, AI 답 6편 중 3편 추천</small></span><span class="care">졸음 23분</span></a></li>
-      <li><a href="?to=sokcho&amp;from=seoul" data-to="sokcho" data-from="seoul"><span><b>속초해수욕장</b><small>2시간 38분, AI 답 6편 중 3편 추천</small></span><span class="care">졸음 41분</span></a></li>
-      <li><a href="?to=ayajin&amp;from=seoul" data-to="ayajin" data-from="seoul"><span><b>고성 아야진</b><small>2시간 49분, AI 답 6편 중 2편 추천</small></span><span class="care">졸음 52분</span></a></li>
-      <li><a href="?to=gyeongpo&amp;from=seoul" data-to="gyeongpo" data-from="seoul"><span><b>강릉 경포</b><small>2시간 59분, AI 답 6편 중 5편 추천</small></span><span class="care">졸음 1시간 6분</span></a></li>
-      <li><a href="?to=gwangalli&amp;from=seoul" data-to="gwangalli" data-from="seoul"><span><b>부산 광안리</b><small>4시간 59분, AI 답 6편 중 5편 추천</small></span><span class="care">졸음 2시간 55분</span></a></li>
-      <li><a href="?to=haeundae&amp;from=seoul" data-to="haeundae" data-from="seoul"><span><b>부산 해운대</b><small>4시간 59분, AI 답 6편 중 5편 추천</small></span><span class="care">졸음 2시간 55분</span></a></li>
-      <li><a href="?to=hamdeok&amp;from=jeju" data-to="hamdeok" data-from="jeju"><span><b>함덕해수욕장</b><small>제주공항에서 26분, AI 답 6편 중 5편 추천</small></span><span class="care">편한 길</span></a></li>
-      <li><a href="?to=hyeopjae&amp;from=jeju" data-to="hyeopjae" data-from="jeju"><span><b>협재해수욕장</b><small>제주공항에서 36분, AI 답 6편 중 5편 추천</small></span><span class="care">편한 길</span></a></li>
-      <li><a href="?to=jungmun&amp;from=jeju" data-to="jungmun" data-from="jeju"><span><b>중문색달해수욕장</b><small>제주공항에서 47분, AI 답 6편 중 2편 추천</small></span><span class="care">편한 길</span></a></li>
+      <li><a href="?to=eurwangni&amp;from=seoul" data-to="eurwangni" data-from="seoul"><b>인천 을왕리</b><span class="care">편한 길</span><span class="bar"></span><small>1시간, AI 답 6편 중 3편 추천</small></a></li>
+      <li><a href="?to=daecheon&amp;from=seoul" data-to="daecheon" data-from="seoul"><b>보령 대천해수욕장</b><span class="care">졸음 23분</span><span class="bar"><i class="drive" style="width:13.1%"></i></span><small>2시간 10분, AI 답 6편 중 3편 추천</small></a></li>
+      <li><a href="?to=sokcho&amp;from=seoul" data-to="sokcho" data-from="seoul"><b>속초해수욕장</b><span class="care">졸음 41분</span><span class="bar"><i class="drive" style="width:23.4%"></i></span><small>2시간 38분, AI 답 6편 중 3편 추천</small></a></li>
+      <li><a href="?to=ayajin&amp;from=seoul" data-to="ayajin" data-from="seoul"><b>고성 아야진</b><span class="care">졸음 52분</span><span class="bar"><i class="drive" style="width:29.7%"></i></span><small>2시간 49분, AI 답 6편 중 2편 추천</small></a></li>
+      <li><a href="?to=gyeongpo&amp;from=seoul" data-to="gyeongpo" data-from="seoul"><b>강릉 경포</b><span class="care">졸음 1시간 6분</span><span class="bar"><i class="drive" style="width:37.7%"></i></span><small>2시간 59분, AI 답 6편 중 5편 추천</small></a></li>
+      <li><a href="?to=gwangalli&amp;from=seoul" data-to="gwangalli" data-from="seoul"><b>부산 광안리</b><span class="care">졸음 2시간 55분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>4시간 59분, AI 답 6편 중 5편 추천</small></a></li>
+      <li><a href="?to=haeundae&amp;from=seoul" data-to="haeundae" data-from="seoul"><b>부산 해운대</b><span class="care">졸음 2시간 55분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>4시간 59분, AI 답 6편 중 5편 추천</small></a></li>
+      <li><a href="?to=hamdeok&amp;from=jeju" data-to="hamdeok" data-from="jeju"><b>함덕해수욕장</b><span class="care">편한 길</span><span class="bar"></span><small>제주공항에서 26분, AI 답 6편 중 5편 추천</small></a></li>
+      <li><a href="?to=hyeopjae&amp;from=jeju" data-to="hyeopjae" data-from="jeju"><b>협재해수욕장</b><span class="care">편한 길</span><span class="bar"></span><small>제주공항에서 36분, AI 답 6편 중 5편 추천</small></a></li>
+      <li><a href="?to=jungmun&amp;from=jeju" data-to="jungmun" data-from="jeju"><b>중문색달해수욕장</b><span class="care">편한 길</span><span class="bar"></span><small>제주공항에서 47분, AI 답 6편 중 2편 추천</small></a></li>
     </ul>
-    <p class="src">시간은 조심할 구간의 길이입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general">GenRank.com “국내 해수욕장 추천해 줘”</a>, 2026년 12월 27일 주 측정</p>
+    <p class="src">막대는 졸음과 멀미를 조심할 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general">GenRank.com “국내 해수욕장 추천해 줘”</a>, 2026년 12월 27일 주 측정</p>
   </section>
   <!--/picks-->
   <section id="asks"><!--asks-->
-    <h3>다른 여행지</h3>
+    <h2>다른 여행지</h2>
     <ul class="list">
-      <li><a href="autumn-mountains.html"><span><b>단풍 산</b><small>“단풍 구경하기 좋은 산 추천해 줘”</small></span></a></li>
-      <li><a href="snow-mountains.html"><span><b>눈꽃 산</b><small>“겨울 눈꽃 산행하기 좋은 산 어디야?”</small></span></a></li>
-      <li><a href="islands.html"><span><b>섬</b><small>“국내 섬 여행지 추천해 줘”</small></span></a></li>
-      <li><a href="campgrounds.html"><span><b>국립공원 야영장</b><small>“국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?”</small></span></a></li>
-      <li><a href="attractions.html"><span><b>관광 명소</b><small>“국내 관광 명소 추천해 줘”</small></span></a></li>
-      <li><a href="world-heritage.html"><span><b>세계유산</b><small>“국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘”</small></span></a></li>
+      <li><a href="autumn-mountains.html"><b>단풍 산</b><small>“단풍 구경하기 좋은 산 추천해 줘”</small></a></li>
+      <li><a href="snow-mountains.html"><b>눈꽃 산</b><small>“겨울 눈꽃 산행하기 좋은 산 어디야?”</small></a></li>
+      <li><a href="islands.html"><b>섬</b><small>“국내 섬 여행지 추천해 줘”</small></a></li>
+      <li><a href="campgrounds.html"><b>국립공원 야영장</b><small>“국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?”</small></a></li>
+      <li><a href="attractions.html"><b>관광 명소</b><small>“국내 관광 명소 추천해 줘”</small></a></li>
+      <li><a href="world-heritage.html"><b>세계유산</b><small>“국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘”</small></a></li>
     </ul>
   <!--/asks--></section>
 
@@ -141,6 +152,13 @@
     <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>(여행지 추천), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자(지도), <a href="https://project-osrm.org/">OSRM</a>(길 계산), <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>(땅 높이, SRTM과 ETOPO1), <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사</a>(고속도로 사고, 공공데이터포털)</p>
   </footer>
 </main>
+
+<dialog id="pick" aria-labelledby="pickh">
+  <div class="pickhead"><h2 id="pickh">어디로 갈까요</h2><button type="button" id="pickx" aria-label="닫기"></button></div>
+  <div id="picktabs" role="group" aria-label="AI에게 물은 질문"></div>
+  <p id="pickq"><a id="pickai" href="https://www.genrank.com/ko-kr"></a><span id="pickhow"></span></p>
+  <ul id="picklist"></ul>
+</dialog>
 <script src="../engine.js"></script>
 <script src="../app.js"></script>
 </body>

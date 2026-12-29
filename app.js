@@ -52,7 +52,8 @@
     return out.sort((x, y) => x[0] - y[0]);
   }
   const lineFiles = {}, spotFiles = {};
-  const L = 30, TOP = 34, BASE = 178, ROAD = 230, STOP = 254, H = 288;
+  const L = 30, TOP = 30, BASE = 176, ROAD = 232, STOP = 256, H = 292;
+  let touched = false; // 자동차를 한 번이라도 움직였는지. 그 전에는 끌 수 있다고 알려 준다
   let W = 720, view = null;
   const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
   const Y = (v) => BASE - 3 - v * (BASE - TOP - 14);
@@ -81,16 +82,37 @@
       : isShelter(name) ? `<circle cx="${x}" cy="${STOP}" r="3.5" fill="var(--bg)" stroke="var(--dot)" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${STOP}" r="4.5" fill="var(--dot)"/>`; };
     // 고른 쉴 곳을 맨 위에 그린다
     const order = [...route.rests].sort((x, y) => stops.has(x[0]) - stops.has(y[0])).map(spot).join('');
-    const wide = innerWidth > W + 40;
-    $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}. 졸음 ${$('sumdrive').textContent}. 멀미 ${$('sumside').textContent}">
+    const wide = innerWidth > W + 40, cut = Y(0.5).toFixed(1);
+    // 정각마다 시각을 적는다. 쉬는 동안 지난 정각은 쉰 자리에 적는다. 칸이 좁으면 두 시간마다.
+    const ticks = [], gap = (60 * (W - 2 * L)) / Math.max(1, route.min) < 42 ? 2 : 1;
+    for (let m = 1, was = Math.floor(depMin() / 60); m < route.min; m++) {
+      let t = depMin() + m;
+      stops.forEach((s) => { if (s < m) t += REST; });
+      const now = Math.floor(t / 60);
+      if (now !== was && now % gap === 0 && X(m) > L + 16 && X(m) < W - L - 4) ticks.push([X(m).toFixed(1), now % 12 || 12]);
+      was = now;
+    }
+    // 고른 쉴 곳의 이름. 서로 겹치면 뒤의 것은 적지 않는다.
+    let edge = 0;
+    const named = route.rests.filter((r) => stops.has(r[0])).map(([m, name]) => {
+      const half = name.length * 6.5 + 4, x = Math.max(half + 6, Math.min(W - half - 6, X(m)));
+      if (x - half < edge) return '';
+      edge = x + half + 6;
+      return `<text x="${x.toFixed(1)}" y="${STOP + 28}" text-anchor="middle" class="stop">${name}</text>`;
+    }).join('');
+    $('scene').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${$('say').textContent}. ${$('answer').textContent}. 졸음 조심 ${$('sumdrive').textContent}. 멀미 조심 ${$('sumside').textContent}">
       <line x1="${L}" x2="${W - L}" y1="${BASE}" y2="${BASE}" stroke="var(--line)"/>
+      <line x1="${L}" x2="${W - L}" y1="${cut}" y2="${cut}" stroke="var(--dot)" stroke-dasharray="3 5" opacity=".7"/>
+      ${ticks.map(([x, h]) => `<line x1="${x}" x2="${x}" y1="${BASE}" y2="${BASE + 4}" stroke="var(--dot)"/><text x="${x}" y="${BASE + 18}" text-anchor="middle">${h}시</text>`).join('')}
       ${plain}${draw('drive')}${draw('side')}
+      <text x="${L + 10}" y="${(Y(0.5) - 7).toFixed(1)}" class="halo">여기부터 조심</text>
       <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${wide ? 9 : 0}" fill="var(--road)"/>
       <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="12 10"/>
       ${order}
-      <text x="20" y="${H - 6}">${clock(0)} 출발</text><text x="${W - 20}" y="${H - 6}" text-anchor="end">${clock(route.min)} 도착</text>
-      <line id="now" y1="${TOP - 8}" y2="${ROAD - 30}" stroke="var(--ink)" opacity=".3"/>
-      <text id="nowt" y="18" text-anchor="middle" class="strong"></text>
+      ${named}
+      ${touched ? '' : `<text id="hint" x="${L + 30}" y="${ROAD - 14}">자동차를 끌어 보세요</text>`}
+      <line id="now" y1="${TOP - 6}" y2="${ROAD - 30}" stroke="var(--ink)" opacity=".3"/>
+      <text id="nowt" y="16" text-anchor="middle" class="strong"></text>
       <circle id="dot-side" fill="var(--side)" stroke="var(--bg)" stroke-width="2.5"/>
       <circle id="dot-drive" r="7" fill="var(--drive)" stroke="var(--bg)" stroke-width="2.5"/>
       <g id="car"><circle class="ring" cy="-14" r="30" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="M-14 -15L-9 -25Q-8 -27 -5.5 -27H5Q7.5 -27 9 -25L15 -15Z" fill="var(--glass)" stroke="var(--edge)" stroke-width="2" stroke-linejoin="round"/><path d="M0 -26V-15" stroke="var(--edge)" stroke-width="2"/><rect x="-22" y="-16" width="44" height="13" rx="5.5" fill="var(--mark)" stroke="var(--edge)" stroke-width="2"/><g fill="var(--edge)" stroke="var(--glass)" stroke-width="2"><circle cx="-12" cy="-3" r="5"/><circle cx="12" cy="-3" r="5"/></g></g>
@@ -101,6 +123,7 @@
   function moveCar() {
     cur = Math.max(0, Math.min(route.min - 1, cur));
     const { l, h } = view, m = Math.round(cur), x = X(cur).toFixed(1);
+    if (cur > 0 && !touched) { touched = true; $('hint')?.remove(); }
     const between = (a) => { const i = Math.floor(cur), j = Math.min(a.length - 1, i + 1); return a[i] + (a[j] - a[i]) * (cur - i); };
     const y1 = Y(between(view.drive)), y2 = Y(between(view.side));
     $('pos').value = m;
@@ -228,17 +251,20 @@
     if ($('say').textContent !== s) $('say').textContent = s;
     const some = l.side.filter((v) => v > 0).length;
     const put = (id, strong, more) => { const b = document.createElement('b'), e = document.createElement('span'); b.textContent = strong; e.textContent = more; $(id).replaceChildren(b, ' ', e); };
-    const when = (x) => [`${clock(x[0].a)}부터 조심`, `${x.length > 1 ? '모두 ' : ''}${dur(total(x))}`];
-    if (sleep < TOO_LITTLE) put('sumdrive', '오늘은 운전하지 마세요', '잠 부족');
-    else if (upTooLong()) put('sumdrive', '자고 출발하세요', '깬 지 20시간 넘어요');
-    else {
-      const plain = stops.size ? strain(route).drive : 0, left = total(h.drive); // 쉬지 않을 때와 쉴 때
-      put('sumdrive', ...(plain ? [left ? `쉬어 가도 ${dur(left)} 조심` : '쉬어 가면 괜찮아요', `그냥 가면 ${dur(plain)}${left ? '' : ' 조심'}`] : h.drive.length ? when(h.drive) : ['괜찮아요', '많이 졸리기 전에 도착해요']));
-    }
-    const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]);
-    $('sumrest').hidden = !names.length;
-    $('restnames').textContent = names.length > 2 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
-    put('sumside', ...(h.side.length ? when(h.side) : ['괜찮아요', some >= 5 ? `조금 굽은 길만 ${dur(some)}` : '크게 흔들리는 곳이 없어요']));
+    const plain = stops.size ? strain(route).drive : 0, left = total(h.drive), sway = total(h.side); // 쉬지 않을 때와 쉴 때의 졸음, 멀미
+    const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]), n = names.length;
+    // 결론 한 문장
+    const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
+    const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
+      : upTooLong() ? '자고 나서 출발하세요'
+      : left ? `${n ? `${times} 쉬어도` : '쉬지 않으면'} ${dur(left)}은 졸릴 수 있어요`
+      : plain ? (n === 1 ? `${names[0]}에서 한 번 쉬어 가세요` : `${names[0]}부터 ${times} 쉬어 가세요`)
+      : sway ? '졸음보다 멀미를 조심하세요' : '편하게 갈 수 있는 길이에요';
+    if ($('answer').textContent !== answer) $('answer').textContent = answer;
+    $('answer').classList.toggle('warn', noGo());
+    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `안 쉬면 ${dur(plain)}` : left ? `${clock(h.drive[0].a)}부터` : '쉬지 않아도 돼요');
+    put('sumside', sway ? dur(sway) : '없음', sway ? `${clock(h.side[0].a)}부터` : some >= 5 ? '조금 굽은 길' : '거의 안 흔들려요');
+    put('sumend', clock(route.min), n ? `${dur(n * REST)} 쉬고` : '쉬지 않고');
   }
   // 멀미: 첫 고비 전 마지막 쉴 곳
   function beforeSway(h) { return h.side.length ? route.rests.map((r) => r[0]).filter((r) => r <= h.side[0].a).pop() : undefined; }
@@ -255,7 +281,7 @@
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
     const any = h.drive.length || h.side.length;
     $('resth').textContent = auto && stops.size ? `쉴 곳 ${stops.size}곳을 담았어요` : '쉬어 가기 좋은 곳';
-    $('restmsg').textContent = auto && stops.size ? `${sleep}시간 잤을 때에 맞춰, 15분씩 쉬는 것으로 골랐어요. 눌러서 빼거나 바꿀 수 있어요.${leftover(nap)}`
+    $('restmsg').textContent = auto && stops.size ? `${sleep}시간 잤을 때에 맞춰, 15분씩 쉬는 것으로 골랐어요.${leftover(nap)}`
       : !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
       : sleep < TOO_LITTLE ? '잠이 너무 모자라면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
       : upTooLong() ? '너무 오래 깨어 있으면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
@@ -272,7 +298,7 @@
       if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 쉬기 좋아요' : '졸릴 때라 쉬어 가야 해요');
       if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
       b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
-      b.querySelector('.s').textContent = on ? '쉬어 감' : '쉬기';
+      b.querySelector('.s').textContent = on ? '빼기' : '담기';
       b.onclick = () => {
         // 달리는 중이고 아직 멀었으면 그대로 달려서 들른다. 아니면 그곳을 바로 보여 준다.
         const go = run && ahead(m) > EXIT;
@@ -297,6 +323,7 @@
   function drawGo() {
     const from = $('from').value, to = data.places[$('to').value], at = from === 'here' ? here && here.at : (data.starts || {})[from];
     $('go').hidden = !at;
+    $('go').classList.toggle('quiet', noGo()); // 운전을 말리는 때는 단추를 앞세우지 않는다
     if (!at) return;
     const picked = route.rests.filter((r) => stops.has(r[0]) && r.length > 3), via = picked.slice(0, VIA);
     const spot = (name, [x, y]) => `${encodeURIComponent(name.replace(/[,/]/g, ' '))},${y},${x}`;
@@ -327,19 +354,28 @@
   const easier = (id) => (noGo() ? null : Engine.easier(said, id, askOf(id), (p) => (p === id ? route : (routesOf(p) || [])[0]), { dep: depMin(), up: upAt(), sleep }));
   let cameFrom = null; // 권한 곳으로 옮겨 왔을 때 원래 보던 곳
   function drawMate() {
-    const id = $('to').value, box = $('mate'), name = (p) => data.places[p].name, less = (k, a, b) => (!a && !b ? '' : a === b ? `${k} ${dur(a)} 그대로` : `${k} ${a ? dur(a) : '없음'} → ${b ? dur(b) : '없음'}`);
+    const id = $('to').value, box = $('mate'), name = (p) => data.places[p].name;
     const old = cameFrom && (routesOf(cameFrom) || [])[0], m = old ? mates(cameFrom).find((x) => x.id === id) : easier(id);
     box.hidden = !m;
     if (!m) return;
     const ra = old || route, rb = old ? route : m.r, a = strain(ra), b = strain(rb), first = old ? cameFrom : id, other = old ? id : m.id, d = rb.min - ra.min;
-    const far = !d ? '가는 시간은 같아요' : Math.abs(d) <= 20 ? `가는 시간은 ${dur(Math.abs(d))} 차이예요` : `가는 시간은 ${dur(Math.abs(d))} ${d < 0 ? '짧아요' : '길어요'}`;
+    const far = !d ? '가는 시간은 같아요.' : Math.abs(d) <= 20 ? `가는 시간은 ${dur(Math.abs(d))} 차이예요.` : `가는 시간은 ${dur(Math.abs(d))} ${d < 0 ? '짧아요' : '길어요'}.`;
     $('mateh').textContent = old ? `${name(first)}${!noGo() && b.drive + b.side < a.drive + a.side ? '보다 편한 길이에요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
-    $('matemsg').replaceChildren(...(noGo() ? [] : [less('졸음', a.drive, b.drive), less('멀미', a.side, b.side), far, stops.size ? '쉬지 않고 갈 때예요' : '']).filter(Boolean).map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
+    $('matesub').textContent = `${far}${stops.size && !noGo() ? ' 쉬지 않고 갈 때로 견줬어요.' : ''}`;
+    // 조심할 시간을 막대로 견준다. 파랑은 졸음, 빨강은 멀미
+    const max = Math.max(a.drive + a.side, b.drive + b.side, 1), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    $('matemsg').hidden = noGo();
+    $('matemsg').replaceChildren(...[[first, a], [other, b]].flatMap(([p, s]) => {
+      const bar = el('span', 'bar'), em = el('em');
+      for (const k of ['drive', 'side']) if (s[k]) { const i = el('i', k); i.style.width = `${(100 * s[k]) / max}%`; bar.append(i); }
+      em.append(...(s.drive || s.side ? [s.drive && `졸음 ${dur(s.drive)}`, s.side && `멀미 ${dur(s.side)}`].filter(Boolean).flatMap((x, i) => (i ? [el('br'), x] : [x])) : ['편한 길']));
+      return [el('b', '', name(p)), bar, em];
+    }));
     $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
     $('matelink').textContent = `GenRank.com, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주`;
     $('matelink').href = `https://www.genrank.com/ko-kr/q/${m.slug}`;
     $('matebtn').textContent = old ? '돌아가기' : '길 보기';
-    $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); };
+    $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); goTop('trip'); };
   }
   // 내 위치에서 출발하면 미리 계산한 길이 없다. 함께 나온 곳 중 거리가 비슷한 한 곳과 가장 가까운 두 곳만 천천히 물어본다.
   async function askMates(id) {
@@ -379,7 +415,7 @@
   const NOTE = '내 위치는 약 100m 단위로 뭉뚱그려 길찾기 서버(OSRM)에 보내고, 이 앱에는 저장하지 않아요.';
   function note(text, bad) { const n = $('note'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('bad', !!bad); }
   function busy(on, text) {
-    document.querySelectorAll('.road, .near, #alt').forEach((e) => { e.inert = on; });
+    document.querySelectorAll('.road, .show, .near, #go, #mate, #alt').forEach((e) => { e.inert = on; });
     document.documentElement.toggleAttribute('data-busy', on);
     if (on) $('say').textContent = text;
   }
@@ -464,6 +500,8 @@
       : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요. 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
       : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 쉬어 가도 이만큼은 남아요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요. 쉬어 가도 남아요.`;
+    $('tobtn').textContent = $('to').selectedOptions[0].text;
+    $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 7);
     drawSummary(l, h); drawMate(); drawScene(l, h); drawAlt(); drawRests(h); drawAI(); feed();
   }
   function pickRoute(i) {
@@ -495,6 +533,57 @@
     if (picked.includes(keep)) $('to').value = keep;
   }
 
+  // 바뀐 결과가 화면 밖에 있으면 그쪽으로 옮긴다
+  function goTop(id) {
+    const y = $(id).getBoundingClientRect().top;
+    if (y < 0 || y > innerHeight * 0.6) $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 편한 길부터 ----
+  function pickList(g) {
+    const now = $('to').value;
+    const rows = [...g.children].map((o) => {
+      const r = (routesOf(o.value) || [])[0], s = r && sleep >= TOO_LITTLE ? strain(r) : null;
+      return { id: o.value, name: o.text, r, s, all: s ? s.drive + s.side : 0, ai: said && said.places[o.value] };
+    });
+    const known = rows.every((x) => x.s), max = Math.max(1, ...rows.map((x) => x.all)), ai = rows[0].ai;
+    // 내 위치에서 출발하면 아직 계산하지 않은 길이 있어, 가까운 곳부터 직선거리로 보여 준다
+    const near = !known && $('from').value === 'here' && here;
+    if (near) for (const x of rows) x.km = Math.round(Engine.dist(here.at, data.places[x.id].at) / 1000);
+    rows.sort((a, b) => (known ? a.all - b.all || a.r.min - b.r.min : near ? a.km - b.km : 0));
+    $('pickai').hidden = !ai;
+    if (ai) { $('pickai').href = `https://www.genrank.com/ko-kr/q/${ai.slug}`; $('pickai').textContent = `GenRank.com “${ai.title}”`; }
+    $('pickhow').textContent = known ? `${ai ? '에서 추천한 곳. ' : ''}쉬지 않고 갈 때 조심할 시간이 짧은 길부터예요.` : `${ai ? '에서 추천한 곳. ' : ''}${near ? '가까운 곳부터예요.' : ''}`;
+    $('picklist').replaceChildren(...rows.map((x) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      const put = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; b.append(e); return e; };
+      b.type = 'button';
+      if (x.id === now) b.setAttribute('aria-current', 'true');
+      put('b', '', x.name);
+      if (x.s) {
+        put('span', 'care', [x.s.drive && `졸음 ${dur(x.s.drive)}`, x.s.side && `멀미 ${dur(x.s.side)}`].filter(Boolean).join(', ') || '편한 길');
+        const bar = known && put('span', 'bar', '');
+        if (bar) for (const k of ['drive', 'side']) if (x.s[k]) { const i = document.createElement('i'); i.className = k; i.style.width = `${(100 * x.s[k]) / max}%`; bar.append(i); }
+      }
+      put('small', '', [near ? `직선거리 ${x.km}km` : x.r && dur(x.r.min), x.ai && `AI 답 ${x.ai.total}편 중 ${x.ai.n}편 추천`].filter(Boolean).join(', '));
+      b.onclick = () => { $('pick').close(); if (x.id !== now) { cameFrom = null; $('to').value = x.id; choose(false); } };
+      li.append(b);
+      return li;
+    }));
+    $('picklist').scrollTop = 0;
+  }
+  function openPick() {
+    const groups = [...$('to').querySelectorAll('optgroup')], now = $('to').value;
+    if (!groups.length) return;
+    const show = (g) => { [...$('picktabs').children].forEach((b, i) => b.setAttribute('aria-pressed', groups[i] === g)); pickList(g); };
+    $('picktabs').replaceChildren(...groups.map((g) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.label; b.onclick = () => show(g); return b; }));
+    $('picktabs').hidden = groups.length < 2;
+    show(groups.find((g) => [...g.children].some((o) => o.value === now)) || groups[0]);
+    $('pick').showModal();
+    const on = $('picklist').querySelector('[aria-current]');
+    if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' }); }
+  }
+
   async function start() {
     const now = new Date();
     $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -503,7 +592,10 @@
       if (!r.ok) throw new Error(r.status);
       data = await r.json();
     } catch (e) {
-      $('say').textContent = '길 자료를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.';
+      $('answer').textContent = '길 자료를 불러오지 못했어요';
+      $('say').textContent = '인터넷을 확인하고 새로고침해 주세요.';
+      $('trip').inert = true;
+      document.documentElement.toggleAttribute('data-fail', true); // 빈 칸들은 숨긴다
       return;
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
@@ -521,8 +613,8 @@
         if (!open(a.dataset.to, a.dataset.from)) return;
         if (!ownTime) $('dep').value = '10:00'; // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
         choose(false);
-        $('trip').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        $('to').focus({ preventScroll: true });
+        goTop('trip');
+        $('tobtn').focus({ preventScroll: true });
       };
     });
     $('from').onchange = () => { cameFrom = null; choose(true); };
@@ -535,7 +627,10 @@
       wake = $('wake').value ? h * 60 + m : null; // 지우면 다시 짐작한다
       if (!document.documentElement.hasAttribute('data-busy')) render();
     };
-    $('altbtn').onclick = () => pickRoute(1 - alt);
+    $('altbtn').onclick = () => { pickRoute(1 - alt); goTop('answer'); };
+    $('tobtn').onclick = openPick;
+    $('pickx').onclick = () => $('pick').close();
+    $('pick').onclick = (e) => { if (e.target === $('pick')) $('pick').close(); }; // 창 바깥을 누르면 닫는다
     $('more').onclick = () => { showAll = !showAll; render(); };
     $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
     $('pos').oninput = () => { halt(); back(); cur = +$('pos').value; moveCar(); };
