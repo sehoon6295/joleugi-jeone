@@ -137,9 +137,12 @@
   // 하루 중 더 졸린 때. 한국도로공사 고속도로 사고 4,458건(2023~2025년) 가운데 졸음이 원인인 비율(%)을
   // 2시간 단위로 센 것이다. 세 해 모두 모양이 같았다. 난 사고 가운데 졸음의 몫이지 사고가 날 확률은 아니다.
   const CRASH = [27.0, 30.2, 29.9, 21.6, 13.1, 6.8, 14.0, 13.7, 10.9, 10.6, 12.5, 15.1];
-  const CRASH_LOW = 6.8, CRASH_TOP = 30.2, DAY_TOP = 0.36; // 가장 낮은 10~12시를 0으로 두고 꼭대기를 DAY_TOP에 맞춘다
+  const CRASH_LOW = 6.8, CRASH_TOP = 30.2, DAY_TOP = 0.36; // 가장 낮은 10~12시를 0으로 두고 꼭대기를 DAY_TOP에 맞춘다. DAY_TOP은 이 앱이 정했다
   // 각 칸의 가운데 시각에 값을 두고 사이를 잇는다. 자정을 넘어가도 이어지게 양 끝에 하나씩 더 둔다.
-  const DAY = [...CRASH.map((v, i) => [i * 2 + 1, (DAY_TOP * (v - CRASH_LOW)) / (CRASH_TOP - CRASH_LOW)])];
+  // 자정부터 새벽 6시까지는 사고 연구에 맞춰 더 높인다. 새벽 4시에 다치거나 숨질 오즈비는 오전 10~11시에 견주어 5.7이었고(Åkerstedt 2001),
+  // 위 비율을 오즈비로 바꿔도 5.1~5.9다. 조심할 기준이 3시간 이어 달린 오즈비 2.9이므로, 같은 자로 재어 넣는다.
+  const odds = (v) => v / (100 - v), NIGHT = (v) => (drowsyCut * Math.log(odds(v) / odds(CRASH_LOW))) / Math.log(2.9);
+  const DAY = CRASH.map((v, i) => [i * 2 + 1, i < 3 ? NIGHT(v) : (DAY_TOP * (v - CRASH_LOW)) / (CRASH_TOP - CRASH_LOW)]);
   DAY.unshift([DAY[11][0] - 24, DAY[11][1]]);
   DAY.push([DAY[1][0] + 24, DAY[1][1]]);
   // 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
