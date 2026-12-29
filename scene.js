@@ -455,14 +455,25 @@ function rideScene(relief) {
   // 굽은 길 모양. 길이 많이 꺾일수록 좌우로 크게 휜다.
   const W1 = 34, W2 = 57;
   const f = (u) => Math.sin(u / W1) + 0.8 * Math.sin(u / W2 + 1.3), df = (u) => Math.cos(u / W1) / W1 + (0.8 * Math.cos(u / W2 + 1.3)) / W2, ddf = (u) => -Math.sin(u / W1) / W1 ** 2 - (0.8 * Math.sin(u / W2 + 1.3)) / W2 ** 2;
-  let r = null, land = [], shore = [], fast = [], steep = [], K = 3;
+  let r = null, land = [], shore = [], fast = [], steep = [], curve = [], K = 3;
   function setRoute(next) {
     r = next; K = r.pace;
     land = Array(r.min).fill(120); shore = Array(r.min).fill(0);
     const blur = (a, w) => a.map((_, i) => { const l = a.slice(Math.max(0, i - w), i + w + 1); return l.reduce((x, y) => x + y, 0) / l.length; });
     const slow = Math.max(1, Math.round(18 / K)); // 길 폭이 천천히 바뀌도록 앞뒤로 섞는 시간(분)
-    fast = blur(r.fast, slow); steep = Array(r.min).fill(0);
-    if (!r.pts || !relief) return;
+    fast = blur(r.fast, slow); steep = Array(r.min).fill(0); curve = Array(r.min).fill(0);
+    if (!r.pts) return;
+    // 길이 휘는 정도. 앞뒤 2분 사이에 가는 방향이 얼마나 꺾이는지 본다. 0.64라디안부터 휘기 시작해
+    // 1.4라디안에서 가장 크게 휜다(42개 길의 85%와 98% 자리). 모퉁이마다 화면이 튀지 않게 앞뒤 5분을 섞는다.
+    const turn = Array.from({ length: r.min }, (_, m) => {
+      const i = Math.min(r.pts.length - 1, m * 2), a = r.pts[Math.max(0, i - 4)], b = r.pts[i], c = r.pts[Math.min(r.pts.length - 1, i + 4)];
+      let d = Math.atan2(c[1] - b[1], (c[0] - b[0]) * COS) - Math.atan2(b[1] - a[1], (b[0] - a[0]) * COS);
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return Math.abs(d);
+    });
+    curve = blur(turn.map((v) => clamp((v - 0.64) / 0.76, 0, 1)), 5);
+    if (!relief) return;
     // 1분마다 둘레 땅의 높이와, 길 옆 6km에 바다가 있는지 본다
     const raw = [], sh = [];
     for (let m = 0; m < r.min; m++) {
@@ -477,12 +488,12 @@ function rideScene(relief) {
     }
     land = blur(raw, 3); shore = blur(sh, 2);
     // 산길: 둘레 땅이 높고 길이 굽은 곳
-    steep = blur(land.map((x, i) => (r.fast[i] ? 0 : clamp((x - 220) / 250, 0, 1) * clamp((r.bend[i] - 0.12) / 0.25, 0, 1))), Math.max(1, Math.round(10 / K)));
+    steep = blur(land.map((x, i) => (r.fast[i] ? 0 : clamp((x - 220) / 250, 0, 1) * curve[i])), Math.max(1, Math.round(10 / K)));
   }
   return {
     scene, cam, setRoute,
     place(m, w, h, sk, calm) {
-      const D = m * K, bend = Math.max(0.1, at(r.bend, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
+      const D = m * K, bend = Math.max(0.1, at(curve, m)) * 13, high = clamp(at(land, m) / 900, 0, 1), coast = at(shore, m);
       const cx = (s) => bend * (f(D + s) - f(D) - df(D) * s), dx = (s) => bend * (df(D + s) - df(D));
       // 앞쪽 s만큼 떨어진 곳이 고속도로인지(0~1), 산길인지(0~1), 길의 반폭
       const hw = (s) => at(fast, (D + s) / K), mt = (s) => at(steep, (D + s) / K), half = (s) => 4 + hw(s) * 3.7 - mt(s) * 0.7;

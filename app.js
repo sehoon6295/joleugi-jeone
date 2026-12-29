@@ -179,8 +179,8 @@
     if (id !== turn) return;
     const name = data.places[to].name;
     stage.setRoute({
-      // 길이 휘는 정도는 단조로움의 반대로 낸다(많이 꺾일수록 mono가 작다)
-      min: r.min, pts, hard: v.h, spot: to, name, bend: r.mono.map((v) => (100 - v) / 100),
+      // 길이 휘는 정도는 scene.js가 pts에서 바로 낸다
+      min: r.min, pts, hard: v.h, spot: to, name,
       fast: Array.from({ length: r.min }, (_, i) => (/고속(도로|국도|화도로)/.test(roadAt(i)) ? 1 : 0)), city: from !== 'here' && from !== 'jeju', pace: pace(),
       signs: [...bays.map(([m, n]) => ({ at: m, name: n, kind: isShelter(n) ? 'nap' : 'rest', stop: stops.has(m) })), { at: r.min - 1, name, kind: 'end' }],
     });
