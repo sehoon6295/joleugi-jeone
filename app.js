@@ -5,6 +5,8 @@
   const { debt, REST, sway: swayLine, long, total, drowsyCut, bigCut } = Engine;
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   const { LONG_UP, TOO_LONG } = Engine;
+  const NAP = 15; // 멈춘 REST분 가운데 눈 붙이는 시간
+  const HOW = `${REST}분 멈춰 ${NAP}분 눈 붙일 때예요. 앉아서 쉬기만 하면 이만큼 깨지 않아요.`;
 
   let data, said = null, route, sleep = 7, wake = null, alt = 0, showAll = false;
   const stops = new Set();
@@ -148,9 +150,9 @@
     const nod = l.drive[m] >= drowsyCut, sway = l.side[m] >= bigCut;
     const late = dayPart(c) < 0.1 ? '' : c >= 1260 || c < 120 ? '밤이라 더 졸려요.' : c < 360 ? '새벽이라 더 졸려요.' : c < 600 ? '이른 아침이라 더 졸려요.' : '오후 이맘때는 더 졸려요.';
     const next = [...h.drive, ...h.side].map((s) => s.a).filter((a) => a > m).sort((p, q) => p - q)[0];
-    const say = nap >= 0 ? (nap < 0.8 ? `${REST}분 쉬는 중이에요.` : noGo() ? '아직 졸려요. 더 자야 해요.' : '푹 쉬었어요. 다시 출발해요.')
+    const say = nap >= 0 ? (nap < 0.8 ? `${NAP}분 눈 붙이는 중이에요.` : noGo() ? '아직 졸려요. 더 자야 해요.' : '잠이 좀 깼어요. 다시 출발해요.')
       : into ? `${into[1]}에 들어가고 있어요.`
-      : !run && stops.has(m) ? `여기서 ${REST}분 쉬어 가요.`
+      : !run && stops.has(m) ? `여기서 ${NAP}분 눈 붙이고 가요.`
       : nod && sway ? '졸리고 많이 흔들려요. 먼 곳을 보세요.'
       : sway ? '많이 흔들려요. 먼 곳을 보세요.'
       : nod && noGo() ? (sleep < TOO_LITTLE ? '잠이 모자라 계속 졸려요.' : '너무 오래 깨어 있어 졸려요.')
@@ -257,8 +259,8 @@
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
-      : left ? `${n ? `${times} 쉬어도` : '쉬지 않으면'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
-      : plain ? (n === 1 ? `${names[0]}에서 한 번 쉬어 가세요` : `${names[0]}부터 ${times} 쉬어 가세요`)
+      : left ? `${n ? `${times} 눈 붙여도` : '쉬지 않으면'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
+      : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
       : sway ? '졸음보다 멀미를 조심하세요' : '편하게 갈 수 있는 길이에요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
@@ -273,19 +275,24 @@
   // 추천한 곳에서 모두 쉬어도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
-    return n ? ` 다 쉬어도 졸리기 쉬운 구간이 ${dur(n)} 남으니, ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.` : '';
+    return n ? ` 그래도 졸리기 쉬운 구간이 ${dur(n)} 남으니, ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.` : '';
   }
+  // 쉴 곳은 있는데 어디서 눈을 붙여도 졸음이 줄지 않는 때(잠이 모자라거나 한밤중)
+  const noWay = () => route.rests.some(([m]) => m >= 20);
   function drawRests(h) {
     const best = planned(), nap = auto ? best : planned([...stops]), sway = beforeSway(h), good = new Set([...nap, ...(sway === undefined ? [] : [sway])]), box = $('rests');
     const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
     const any = h.drive.length || h.side.length;
-    $('resth').textContent = auto && stops.size ? `쉴 곳 ${stops.size}곳을 담았어요` : '쉬어 가기 좋은 곳';
-    $('restmsg').textContent = auto && stops.size ? `${sleep}시간 잤을 때에 맞춰, 15분씩 쉬는 것으로 골랐어요.${leftover(nap)}`
+    $('resth').textContent = auto && stops.size ? `쉴 곳 ${stops.size}곳을 담았어요` : '눈 붙이기 좋은 곳';
+    $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간에 맞춰 골랐어요. ${HOW}${leftover(nap)}`
       : !route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 출발 전에 쉬고 가세요.'
       : sleep < TOO_LITTLE ? '잠이 너무 모자라면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
       : upTooLong() ? '너무 오래 깨어 있으면 쉬어 가도 졸음이 풀리지 않아요. 자고 나서 출발하세요.'
-      : (good.size || stops.size ? '고르면 15분 쉬는 것으로 계산해 졸음 선이 내려가요.' : any ? '조심할 구간 앞에 알맞은 쉴 곳이 없어요. 출발 전에 쉬고 가세요.' : '꼭 쉬지 않아도 되지만, 졸리면 바로 쉬세요.') + leftover(nap);
+      : nap.length || stops.size ? `고르면 졸음 선이 내려가요. ${HOW}${leftover(nap)}`
+      : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 쉬세요.'
+      : noWay() ? `어디서 눈을 붙여도 졸리기 쉬운 구간 ${dur(total(h.drive))}이 그대로 남아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
+      : `조심할 구간 앞에 알맞은 쉴 곳이 없어요. 출발 전에 쉬고 가세요.${leftover(nap)}`;
     $('pill').hidden = !h.side.length;
     box.innerHTML = '';
     for (const [m, name] of list) {
@@ -295,7 +302,7 @@
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
       const why = [];
-      if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 쉬기 좋아요' : '졸릴 때라 쉬어 가야 해요');
+      if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 눈 붙이기 좋아요' : '졸릴 때라 눈 붙이고 가야 해요');
       if (m === sway) why.push(`멀미 고비 ${dur(Math.max(0, h.side[0].a - m))} 전`);
       b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '빼기' : '담기';

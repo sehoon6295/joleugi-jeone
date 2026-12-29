@@ -174,7 +174,10 @@
   const osrmUrl = (a, b) => `https://router.project-osrm.org/route/v1/driving/${a};${b}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2&steps=true`;
 
   // ---- 졸음과 멀미의 높이 ----
-  const REST = 15; // 한 번 쉬는 시간(분)
+  const REST = 20; // 한 번 멈추는 시간(분). 15분 눈 붙이고, 잠들고 깨는 데 5분을 더 둔다
+  // 운전 실험에서 가만히 쉬기만 한 것은 효과가 없었고(Horne & Reyner 1996), 15분이 안 되는 낮잠은 한 시간쯤 졸음을 줄였다(Reyner & Horne 1997).
+  // 그래서 눈을 붙여도 달린 시간이 0으로 돌아가지 않고 30분은 남는 것으로 본다. 30분은 이 앱이 정했다.
+  const LEFT = 30;
   // 수면 시간. 사고 운전자 6,845명 연구(Tefft 2018)에서 사고 책임이 있을 오즈비는 7~9시간에 견주어
   // 6시간 1.3, 5시간 1.9, 4시간 2.9, 4시간 미만 15.1이었다. 10시간 이상은 1.3이지만 뚜렷한 차이가 아니어서 1로 둔다.
   const ODDS = (h) => (h < 4 ? 15.1 : h < 5 ? 2.9 : h < 6 ? 1.9 : h < 7 ? 1.3 : 1);
@@ -212,7 +215,7 @@
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
       const day = dayPart(dep + i + rested);
-      if (at.has(i)) { last = i; rested += REST; }
+      if (at.has(i)) { last = i - Math.min(LEFT, i - last); rested += REST; }
       const since = (i - last) * speed(sleep), long = (worn(up + i + rested) / 150) * drowsyCut; // 오래 깨어 있은 것도 쉬어서는 풀리지 않는다
       const dull = ((m / 100) * Math.min(1.25, since / 120)) / 1.25;
       // 굽은 길이라도 쉬지 않고 2시간 반을 넘기면 졸리기 쉬운 것으로 본다
@@ -238,6 +241,7 @@
   // 졸리기 전에 쉬어 갈 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 쉴 곳을 고르고, 없으면 구간 안의 첫 쉴 곳을 고른다.
   // 쉴 곳끼리는 60분 이상 떼고, 쉬고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지. 60분과 5분은 앱이 정했다.
   const GAP = 60, VIA = 5;
+  const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
   function plan(r, who, picked = []) {
     const R = r.rests.map((x) => x[0]), out = [];
     while (picked.length + out.length < VIA) {
@@ -252,6 +256,8 @@
         if (at !== undefined) break;
       }
       if (at === undefined) break;
+      // 눈을 붙여도 졸린 시간이 줄지 않으면 담지 않는다. 잠이 많이 모자라거나 한밤중이면 이렇게 된다.
+      if (score(r, who, [...taken, at]) >= score(r, who, taken)) break;
       out.push(at);
     }
     return out.sort((a, b) => a - b);
@@ -287,5 +293,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, VIA, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
 })(window);
