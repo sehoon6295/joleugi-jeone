@@ -170,7 +170,7 @@
 
   // ---- 입체 장면 (scene.js) ----
   const points = (d) => { const out = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out.push([x / 1e4, y / 1e4]); } return out; };
-  const seconds = () => Math.max(14, Math.min(32, route.min / 7)); // 달려 보기에 걸리는 시간
+  const seconds = () => Math.max(14, Math.min(32, route.min / 7)); // 주행에 걸리는 시간
   const pace = () => (24 * seconds()) / route.min; // 1분에 해당하는 장면 속 거리
   async function feed() {
     if (!stage) return;
@@ -207,13 +207,13 @@
     $('v-ride').setAttribute('aria-pressed', now === 'ride');
     $('v-map').setAttribute('aria-pressed', now === 'map');
   }
-  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '다시 달리기' : '달려 보기'; }
+  function halt() { cancelAnimationFrame(run); run = 0; nap = -1; $('play').textContent = cur >= route.min - 1 ? '다시 주행' : '주행 시작'; }
   const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
   function play() {
     if (run) { halt(); moveCar(); return; }
     back();
     if (cur >= route.min - 1) cur = 0;
-    $('play').textContent = '멈추기';
+    $('play').textContent = '정지';
     let last = performance.now();
     const step = (t) => {
       const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
