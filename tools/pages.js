@@ -78,16 +78,20 @@ function makePages({ template, conf, said, data }) {
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
   const homeLine = () => (sleepy ? `
   <p id="fact">서울에서 차로 가는 AI 추천지 ${drives.length}곳 중 <b>${sleepy}곳</b>은 가는 길에 졸리기 쉬운데, 그걸 말한 AI 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a></p>
+  <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
+  // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
+  const factSrc = (a, ids) => `
+  <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com 질문</a>${ids.map((id) => `, ${spot(id, data.places[id].name)}`).join('')}, ${mo}월 ${d}일 주 측정</p>
+  `;
   // 질문 페이지 맨 위 한 문장: 가장 많이 추천된 곳과, 함께 추천된 졸음이 짧은 곳.
   const factLine = (a) => {
-    if (!a || !a.fact) return '\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 순서로 보기</a></p>\n  ';
+    if (!a.fact) return `\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 순서로 보기</a></p>${factSrc(a, [])}`;
     const { top, to, same } = a.fact, d = Math.abs(top.min - to.min), both = `${esc(josa(top.name, '과', '와'))} ${esc(josa(to.name, '은', '는'))}`;
     const kind = '졸릴', gap = `가는 시간이 ${d ? `${dur(d)} 차이${same ? '인데' : '이고'}` : '같은데'}`;
     const care = to.all ? `${kind} 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `${kind} 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}, ${esc(josa(to.name, '은', '는'))} 없어요`;
     return `
-  <p id="fact">${both} 서울에서 ${gap}, 오전 10시에 떠나면 ${care}. <a href="#picks">모두 보기</a></p>
-  `;
+  <p id="fact">${both} 서울에서 ${gap}, 오전 10시에 떠나면 ${care}. <a href="#picks">모두 보기</a></p>${factSrc(a, [top.id, to.id])}`;
   };
   // 첫 화면 아래쪽: 질문마다 가는 시간이 비슷한 곳끼리 견준다. 매주 새 답으로 다시 센다.
   const facts = () => {

@@ -1,7 +1,36 @@
-// 화면. 길 자료(data/routes.json)는 tools/build.html 이 만든다.
+// 화면. 두 자료를 읽어 그린다.
+//   data/genrank.json  이번 주 AI 답. api/genrank.js 가 GenRank.com API 응답으로 매주 만든다
+//   data/routes.json   길. tools/build.html 이 만든다
 (() => {
   const ROOT = new URL('.', document.currentScript.src).href; // 질문 페이지(q/)에서도 같은 자료를 읽는다
   const $ = (id) => document.getElementById(id);
+
+  // ---- 자료 받기: 늦거나, 받지 못하거나, 비어 있으면 화면에 이 말이 뜬다 ----
+  const SAY = {
+    slow: '연결이 느려요. 길 자료를 계속 받고 있어요.', // 4초가 넘으면
+    routes: '길 자료를 불러오지 못했어요', // 아래에 '다시 불러오기' 단추가 함께 뜬다
+    retry: '인터넷을 확인하고 다시 불러와 주세요.',
+    late: '답이 너무 늦어요. 잠시 뒤 다시 해 주세요.',
+    crowded: '길찾기 서버가 붐벼요. 잠시 뒤 다시 해 주세요.',
+    ai: 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.', // 아래에 '다시 불러오기' 단추가 함께 뜬다
+    aiAgain: 'AI 답 자료를 다시 받고 있어요.',
+    noRests: '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.',
+    noRoad: '가까운 도로를 찾지 못했어요. 도시를 골라 주세요.',
+    noRoute: '길을 계산하지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+    noPlace: '지금 위치를 찾지 못했어요. 창가나 밖에서 다시 해 보거나 도시를 골라 주세요.',
+    denied: '위치 사용이 꺼져 있어요. 브라우저에서 허용한 뒤 ‘내 위치’를 다시 골라 주세요.',
+  };
+  const fail = (text) => Object.assign(new Error(text), { say: text });
+  // ms 안에 받지 못하면 그만두고, 화면에 띄울 말을 담아 던진다
+  async function getJson(url, ms, text) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(new URL(url, ROOT), { signal: c.signal });
+      if (!r.ok) throw fail(r.status === 429 ? SAY.crowded : text);
+      return await r.json();
+    } catch (e) { throw e.say ? e : fail(c.signal.aborted ? SAY.late : text); } finally { clearTimeout(t); }
+  }
+
   const { debt, REST, long, total, drowsyCut } = Engine;
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   const { LONG_UP, TOO_LONG } = Engine;
@@ -354,7 +383,7 @@
   // 도착 직전에 눈 붙일 곳만 있어서 담지 않은 때
   const nearEnd = () => Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0).length > 0;
   // 졸린 구간이 있는데 권할 곳이 없을 때 하는 말
-  const noStop = () => (!route.rests.length ? '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.'
+  const noStop = () => (!route.rests.length ? SAY.noRests
     : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
     : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
     : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
@@ -469,11 +498,11 @@
     }
     drawMate();
   }
-  // 이번 주 AI 답을 센 값(data/genrank.json, tools/genrank.ps1이 만든다)
+  // 이번 주 AI 답을 센 값(data/genrank.json, api/genrank.js 가 만든다)
   function drawAI() {
     const id = $('to').value, s = said && said.places[id];
     $('aisrc').hidden = !s; $('aire').hidden = !!s;
-    if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.'; return; }
+    if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = SAY.ai; return; }
     const name = data.places[id].name, w = said.words;
     $('aih').textContent = w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
     $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n}편이 ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
@@ -487,7 +516,7 @@
     const busyNow = () => document.documentElement.hasAttribute('data-busy');
     if (busyNow()) return;
     $('aire').disabled = true;
-    $('aimsg').textContent = 'AI 답 자료를 다시 받고 있어요.';
+    $('aimsg').textContent = SAY.aiAgain;
     let got = null;
     try { got = await getJson('data/genrank.json', 8000, ''); } catch (e) { /* 아래에서 다시 알린다 */ }
     $('aire').disabled = false;
@@ -520,26 +549,17 @@
     document.documentElement.toggleAttribute('data-busy', on);
     if (on) $('say').textContent = text;
   }
-  const fail = (text) => Object.assign(new Error(text), { say: text });
-  async function getJson(url, ms, text) {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
-    try {
-      const r = await fetch(new URL(url, ROOT), { signal: c.signal });
-      if (!r.ok) throw fail(r.status === 429 ? '길찾기 서버가 붐벼요. 잠시 뒤 다시 해 주세요.' : text);
-      return await r.json();
-    } catch (e) { throw e.say ? e : fail(c.signal.aborted ? '답이 너무 늦어요. 잠시 뒤 다시 해 주세요.' : text); } finally { clearTimeout(t); }
-  }
   const locate = () => new Promise((ok, no) => {
     if (!navigator.geolocation) { no(fail('이 브라우저에서는 위치를 쓸 수 없어요.')); return; }
     navigator.geolocation.getCurrentPosition(
       (p) => ok([+p.coords.longitude.toFixed(3), +p.coords.latitude.toFixed(3)]),
-      (e) => no(fail(e.code === 1 ? '위치 사용이 꺼져 있어요. 브라우저에서 허용한 뒤 ‘내 위치’를 다시 골라 주세요.' : '지금 위치를 찾지 못했어요. 창가나 밖에서 다시 해 보거나 도시를 골라 주세요.')),
+      (e) => no(fail(e.code === 1 ? SAY.denied : SAY.noPlace)),
       { timeout: 15000, maximumAge: 60000 });
   });
   async function routeHere(to) {
     if (here.routes[to]) return;
-    const spot = here, j = await getJson(Engine.osrmUrl(spot.at, data.places[to].at), 20000, '길을 계산하지 못했어요. 인터넷을 확인하고 다시 해 주세요.');
-    if (!j.routes || !j.routes.length || j.waypoints[0].distance > 3000) throw fail('가까운 도로를 찾지 못했어요. 도시를 골라 주세요.');
+    const spot = here, j = await getJson(Engine.osrmUrl(spot.at, data.places[to].at), 20000, SAY.noRoute);
+    if (!j.routes || !j.routes.length || j.waypoints[0].distance > 3000) throw fail(SAY.noRoad);
     if (!rests) {
       // 눈 붙일 곳 목록이 없어도 길은 보여 준다
       try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw })); } catch (e) { rests = null; }
@@ -690,10 +710,10 @@
     const fell = (on) => { $('retry').hidden = !on; $('trip').inert = on; document.documentElement.toggleAttribute('data-fail', on); }; // 받지 못하면 빈 칸들은 숨긴다
     fell(false);
     $('answer').textContent = '길을 살펴보고 있어요';
-    const slow = setTimeout(() => { $('say').textContent = '연결이 느려요. 길 자료를 계속 받고 있어요.'; }, 4000);
-    try { data = await getJson('data/routes.json', 30000, '인터넷을 확인하고 다시 불러와 주세요.'); } catch (e) {
+    const slow = setTimeout(() => { $('say').textContent = SAY.slow; }, 4000);
+    try { data = await getJson('data/routes.json', 30000, SAY.retry); } catch (e) {
       clearTimeout(slow);
-      $('answer').textContent = '길 자료를 불러오지 못했어요';
+      $('answer').textContent = SAY.routes;
       $('say').textContent = e.say;
       fell(true);
       $('retry').onclick = start;
