@@ -218,7 +218,7 @@
     if (stops.size || !(noGo() || planned().length)) return null;
     const sec = route.min / seconds(), last = route.min - 1 - 30 / pace(), s = view.h.drive.find((x) => Math.min(x.b, last) > from + 2 * sec);
     if (!s) return null;
-    const lo = Math.max(s.a, from + 2 * sec), hi = Math.min(s.b, last), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
+    const lo = Math.max(s.a, from + 2 * sec), hi = Math.max(lo, Math.min(s.b - 3, last)), want = Math.max(lo, Math.min(hi, s.a + 4.5 * sec));
     // 옆길 바로 앞의 표지판도 사고를 가리므로 되도록 피한다
     const pick = (front) => Array.from({ length: Math.floor(hi - lo) + 1 }, (_, i) => lo + i).filter((m) => bays.every((b) => { const x = (b[0] - m) * pace(); return x < -EXIT || x > front; }) && Math.abs(m - want) < (front === EXIT ? 3 : 1.5) * sec).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
     return pick(EXIT + 35) ?? pick(EXIT) ?? want;
@@ -547,8 +547,8 @@
     $('sleepmsg').hidden = sleep >= 7 && sleep <= 9;
     $('sleepmsg').classList.toggle('warn', sleep <= TOO_LITTLE); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요.`
-      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸리고, 졸음도 더 빨리 쌓여요.`
-      : sleep < 7 ? `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발하고, 졸음도 더 빨리 쌓여요.`
+      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸려요.`
+      : sleep < 7 ? `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`
       : '10시간 넘게 자도 7~9시간과 같게 계산해요.';
     if (auto && stops.size && sleep < 7) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
