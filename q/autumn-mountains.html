@@ -53,8 +53,7 @@
       <div><dt><i class="side"></i>멀미 조심</dt><dd id="sumside"></dd></div>
       <div><dt>도착</dt><dd id="sumend"></dd></div>
     </dl>
-    <p id="dawn" hidden>밤 12시부터 아침 6시까지 난 고속도로 사고는 10건 중 3건이 졸음 때문이었어요. 낮에는 10건 중 1건이에요. <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사, 2023~2025년</a></p>
-  </section>
+ </section>
   </div>
 
   <section class="show" aria-label="가는 길 미리 보기">
@@ -69,7 +68,7 @@
     <label class="hide" for="pos">길 위의 위치</label>
     <input id="pos" class="hide" type="range" min="0" max="100" value="0" step="1">
     <div id="scene"></div>
-    <p class="key"><span class="set"><span><i class="ln drive"></i>졸음</span><span><i class="ln side"></i>멀미</span><span id="keyplain" hidden><i class="dots"></i>눈 안 붙일 때 졸음</span></span><span class="set"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span></span></p>
+    <p class="key"><span class="set"><span><i class="ln drive"></i>졸음</span><span><i class="ln side"></i>멀미</span><span id="keyplain" hidden><i class="dots"></i>안 붙일 때</span><span><i class="bar"></i>졸음 사고</span></span><span class="set"><span><i></i>휴게소</span><span><i class="small"></i>졸음쉼터</span></span></p>
   </section>
 
   <section class="near" id="near">
@@ -134,8 +133,8 @@
       <dl>
         <dt>여행지</dt>
         <dd>이번 주 AI 답 2편 이상이 추천한 곳입니다. 배를 타야 하는 섬과 “강원도”처럼 넓은 지역 이름은 뺐고, 바로 옆에 붙은 곳은 하나로 묶었습니다. 길이 힘들면, 답 2편 이상에 함께 나온 곳 중에서 더 편한 한 곳을 권합니다. 가는 시간이 20분 안쪽으로 비슷한 곳을 먼저 보고, 가까워서 줄어든 만큼을 빼고도 조심할 시간이 15분 이상 줄어야 합니다. 그런 곳이 없으면 조심할 시간이 절반 이하인 더 가까운 곳을 권합니다. 20분과 15분은 이 앱이 정했습니다.</dd>
-        <dt>출발 시각</dt>
-        <dd>새벽과 오후 4시 무렵은 더 졸린 때로 봅니다. 근거: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2548939/">졸음 사고 679건을 살핀 연구</a>. 얼마나 높일지는 임시로 정한 값입니다. <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사 사고 자료</a>(2023~2025년 4,458건)에서도 졸음이 원인인 비율은 밤 12시~아침 6시 29%, 오전 8시~오후 8시 12%였습니다. 오후 4시 무렵은 이 자료에서 뚜렷하지 않았습니다. 사고 중 졸음의 비율이지, 사고가 날 확률은 아닙니다.</dd>
+        <dt>출발 시각과 졸음 사고</dt>
+        <dd>그래프 뒤 옅은 막대가 <a href="https://www.data.go.kr/data/15164206/fileData.do">한국도로공사 고속도로 사고</a> 4,458건(2023~2025년)에서 졸음이 원인인 비율입니다. 2시간 단위로 셌고 세 해 모두 모양이 같았습니다. 가장 낮은 오전 10~12시가 7%, 새벽 2~6시가 30%, 낮 12~4시가 14%입니다. 졸음 선의 시간대 값도 이 비율을 그대로 씁니다. 난 사고 가운데 졸음의 몫이지 사고가 날 확률은 아니고, 고속도로에서 난 사고만 들어 있습니다.</dd>
         <dt>수면 시간</dt>
         <dd>적게 잔 만큼을 이미 달린 시간으로 바꿔 더하고, 졸음이 쌓이는 속도도 최대 1.3배로 높입니다. 근거: <a href="https://doi.org/10.1093/sleep/zsy144">사고 운전자 6,845명을 살핀 연구</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10082604/">연구 61편을 모은 논문</a>. <a href="https://doi.org/10.3390/ijerph20054003">50분 운전 실험</a>에서는 속도 차이가 뚜렷하지 않아 작게 잡았습니다. 바꾸는 방법은 이 앱이 정했습니다.</dd>
         <dt>눈 붙이기</dt>

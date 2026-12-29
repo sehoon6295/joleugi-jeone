@@ -201,9 +201,15 @@
       return m < SWAY_MIN ? 0 : Math.min(1, m / SWAY_TOP);
     });
   }
-  // 하루 중 더 졸린 때. 새벽 2시·아침 6시·오후 4시 무렵에 졸음 사고가 몰린다는 연구(Horne & Reyner 1995)를 따랐고,
-  // 높이는 임시값이다. 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
-  const DAY = [[0, 0.24], [2, 0.36], [6, 0.36], [8, 0.06], [9, 0], [13, 0], [15, 0.15], [16, 0.15], [18, 0], [22, 0], [24, 0.24]];
+  // 하루 중 더 졸린 때. 한국도로공사 고속도로 사고 4,458건(2023~2025년) 가운데 졸음이 원인인 비율(%)을
+  // 2시간 단위로 센 것이다. 세 해 모두 모양이 같았다. 난 사고 가운데 졸음의 몫이지 사고가 날 확률은 아니다.
+  const CRASH = [27.0, 30.2, 29.9, 21.6, 13.1, 6.8, 14.0, 13.7, 10.9, 10.6, 12.5, 15.1];
+  const CRASH_LOW = 6.8, CRASH_TOP = 30.2, DAY_TOP = 0.36; // 가장 낮은 10~12시를 0으로 두고 꼭대기를 DAY_TOP에 맞춘다
+  // 각 칸의 가운데 시각에 값을 두고 사이를 잇는다. 자정을 넘어가도 이어지게 양 끝에 하나씩 더 둔다.
+  const DAY = [...CRASH.map((v, i) => [i * 2 + 1, (DAY_TOP * (v - CRASH_LOW)) / (CRASH_TOP - CRASH_LOW)])];
+  DAY.unshift([DAY[11][0] - 24, DAY[11][1]]);
+  DAY.push([DAY[1][0] + 24, DAY[1][1]]);
+  // 눈을 붙여도 없어지지 않으므로 달린 시간과 따로 더한다.
   function dayPart(min) {
     const h = (((min % 1440) + 1440) % 1440) / 60, k = DAY.findIndex((d) => d[0] > h), [a, x] = DAY[k - 1], [b, y] = DAY[k];
     return x + ((y - x) * (h - a)) / (b - a);
@@ -293,5 +299,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, CRASH, CRASH_TOP, sway, drowsy, long, total, strain };
 })(window);
