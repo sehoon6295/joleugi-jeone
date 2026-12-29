@@ -578,7 +578,7 @@
       : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 이만큼은 남아요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
-    $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 7);
+    $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
     drawSummary(l, h); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); feed();
     if (run) { doom = findDoom(); moveCar(); }
   }
