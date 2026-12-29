@@ -119,7 +119,7 @@ i.drive { background: var(--drive); }
 #scene .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 #scene .ring { visibility: hidden; }
 #pos:focus-visible + #scene .ring { visibility: visible; }
-.key { display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 6px; font-size: 13px; color: var(--soft); }
+.key { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 13px; color: var(--soft); }
 .key span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .key .set { gap: 14px; }
 .key i { border-radius: 50%; background: var(--dot); width: 9px; height: 9px; }
@@ -127,7 +127,6 @@ i.drive { background: var(--drive); }
 .key i.ln.drive { background: var(--drive); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-.key i.bar { width: 9px; height: 12px; border-radius: 2px 2px 0 0; background: var(--dot); opacity: .4; }
 [data-busy] :is(#answer, #sum, #mate, #scene, #stage, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
 [data-fail] :is(#go, .show, .near, #sum, #ai) { display: none; }

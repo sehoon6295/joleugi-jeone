@@ -233,5 +233,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, CRASH, CRASH_TOP, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

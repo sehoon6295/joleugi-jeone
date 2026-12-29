@@ -2,7 +2,7 @@
 (() => {
   const ROOT = new URL('.', document.currentScript.src).href; // 질문 페이지(q/)에서도 같은 자료를 읽는다
   const $ = (id) => document.getElementById(id);
-  const { debt, REST, long, total, drowsyCut, CRASH, CRASH_TOP } = Engine;
+  const { debt, REST, long, total, drowsyCut } = Engine;
   const TOO_LITTLE = 5; // 이보다 적게 자면 운전하지 말라고 한다(연구 61편을 모은 Sprajcer 2023이 짚은 경계)
   const { LONG_UP, TOO_LONG } = Engine;
   const NAP = 15; // 멈춘 REST분 가운데 눈 붙이는 시간
@@ -76,18 +76,6 @@
     // 눈 붙일 곳을 골랐으면 눈 붙이지 않을 때의 졸음 선을 점선으로 겹쳐, 붙이면 얼마나 내려가는지 보여 준다
     const first = noGo() || !stops.size ? route.min : Math.max(0, Math.min(...stops) - 1), plain = first < route.min - 1 ? `<path d="${path(soft(drowsyLine(route, new Set()), drowsyCut), first)}" stroke="var(--drive)" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>` : '';
     $('keyplain').hidden = !plain;
-    // 지나는 시각마다 실제 졸음 사고 비율을 옅은 막대로 깐다. 2시간 단위라 칸이 바뀌는 자리에서 끊는다.
-    const bars = [];
-    for (let m = 0, a = 0, was = -1; m <= route.min - 1; m++) {
-      let t = depMin() + m;
-      stops.forEach((s) => { if (s < m) t += REST; });
-      const k = Math.floor((((t % 1440) + 1440) % 1440) / 120);
-      if (was < 0) was = k;
-      if (k !== was || m === route.min - 1) { bars.push([a, m, CRASH[was]]); a = m; was = k; }
-    }
-    // 졸음 선과 다른 자료이므로 색을 달리한다. 가장 높은 새벽이 그래프 꼭대기에 닿는다.
-    const barY = (v) => BASE - (v / CRASH_TOP) * (BASE - TOP - 14);
-    const crash = bars.map(([a, b, v]) => `<rect x="${X(a).toFixed(1)}" y="${barY(v).toFixed(1)}" width="${Math.max(0.5, X(b) - X(a)).toFixed(1)}" height="${(BASE - barY(v)).toFixed(1)}" fill="var(--dot)" opacity=".16"/>`).join('');
     // 온 길은 옅게, 조심할 구간만 진하게 그린다
     const draw = (k) => `<g stroke="var(--${k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path(view[k])}" stroke-width="2.5" opacity=".5"/>${h[k].map((s) => `<path d="${path(view[k], s.a, s.b)}L${X(s.b - 1).toFixed(1)} ${BASE}L${X(s.a).toFixed(1)} ${BASE}Z" fill="var(--${k})" stroke="none" opacity=".12"/><path d="${path(view[k], s.a, s.b)}" stroke-width="4.5"/>`).join('')}</g>`;
     const spot = ([m, name]) => { const x = X(m).toFixed(1); return stops.has(m)
@@ -117,7 +105,7 @@
       <line x1="${L}" x2="${W - L}" y1="${BASE}" y2="${BASE}" stroke="var(--line)"/>
       <line x1="${L}" x2="${W - L}" y1="${cut}" y2="${cut}" stroke="var(--dot)" stroke-dasharray="3 5" opacity=".7"/>
       ${ticks.map(([x, h]) => `<line x1="${x}" x2="${x}" y1="${BASE}" y2="${BASE + 4}" stroke="var(--dot)"/><text x="${x}" y="${BASE + 18}" text-anchor="middle">${h}시</text>`).join('')}
-      ${crash}${plain}${draw('drive')}
+      ${plain}${draw('drive')}
       <text x="${L + 10}" y="${(Y(0.5) - 7).toFixed(1)}" class="halo">여기부터 조심</text>
       <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${wide ? 9 : 0}" fill="var(--road)"/>
       <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="12 10"/>
