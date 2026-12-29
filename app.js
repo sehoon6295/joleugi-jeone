@@ -14,18 +14,15 @@
 
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
   const depMin = () => { const [h, m] = ($('dep').value || '09:00').split(':').map(Number); return h * 60 + m; };
-  // 일어난 시각. 떠나는 날 0시부터 센 분이고, 그 전날이면 0보다 작다. 떠난 뒤의 시각이 되면 그 전날로 본다.
+  // 일어난 시각. 오늘 0시부터 센 분이고, 어제면 0보다 작다. 떠난 뒤의 시각이 되면 어제로 본다. 출발은 늘 오늘이다.
   // 고르기 전에는 짐작한다: 새벽 3시부터 아침 8시 전 출발이면 한 시간 전, 아니면 오전 7시.
   const wakeMin = () => {
     const d = depMin(), t = wake ?? (d >= 180 && d < 480 ? d - 60 : 420);
     return wakeDay === -1 || t > d ? t - 1440 : t;
   };
   const upAt = () => depMin() - wakeMin(); // 출발할 때 깨어 있은 시간(분). 밤을 새우면 24시간을 넘는다
-  // 떠나는 날(0)과 그 전날(-1)을 오늘 기준으로 부르는 이름
-  const dayName = (k) => ['어제', '오늘', '내일'][1 + k + +$('depday').value];
   function showWake() {
     const w = wakeMin(), t = (w + 1440) % 1440;
-    [...$('wakeday').options].forEach((o) => { o.text = dayName(+o.value); });
     $('wakeday').value = w < 0 ? -1 : 0;
     $('wake').value = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   }
@@ -570,7 +567,7 @@
     if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     showWake();
-    const up = upAt(), day = dayName(wakeMin() < 0 ? -1 : 0), woke = `${day === '오늘' ? '' : `${day} `}${hm(wakeMin())}에 ${day === '내일' ? '일어난다면' : '일어났다면'}`;
+    const up = upAt(), woke = `${wakeMin() < 0 ? '어제 ' : ''}${hm(wakeMin())}에 일어났다면`;
     $('wakemsg').hidden = sleep < TOO_LITTLE || up + route.min <= LONG_UP;
     $('wakemsg').classList.toggle('warn', upTooLong() || up >= LONG_UP);
     $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요. 자고 나서 출발하세요.`
@@ -692,7 +689,7 @@
         e.preventDefault();
         cameFrom = null;
         if (!open(a.dataset.to, a.dataset.from)) return;
-        if (!ownTime) { $('dep').value = '10:00'; $('depday').value = new Date().getHours() >= 10 ? 1 : 0; } // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
+        if (!ownTime) $('dep').value = '10:00'; // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
         choose(false);
         goTop('trip');
         $('tobtn').focus({ preventScroll: true });
@@ -701,8 +698,8 @@
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
     let ownTime = sleep !== FULL;
-    for (const id of ['depday', 'dep', 'wakeday', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
-    $('depday').onchange = $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
+    for (const id of ['dep', 'wakeday', 'wake', 'sleep']) $(id).addEventListener('change', () => { ownTime = true; });
+    $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wakeday').onchange = () => { wakeDay = +$('wakeday').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
       const [h, m] = $('wake').value.split(':').map(Number);
