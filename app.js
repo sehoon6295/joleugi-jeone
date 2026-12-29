@@ -607,7 +607,7 @@
       const r = (routesOf(o.value) || [])[0], s = r && sleep >= TOO_LITTLE ? strain(r) : null;
       return { id: o.value, name: o.text, r, s, all: s || 0, ai: said && said.places[o.value] };
     });
-    const known = rows.every((x) => x.s), max = Math.max(1, ...rows.map((x) => x.all)), ai = rows[0].ai;
+    const known = rows.every((x) => x.s !== null), max = Math.max(1, ...rows.map((x) => x.all)), ai = rows[0].ai;
     // 내 위치에서 출발하면 아직 계산하지 않은 길이 있어, 가까운 곳부터 직선거리로 보여 준다
     const near = !known && $('from').value === 'here' && here;
     if (near) for (const x of rows) x.km = Math.round(Engine.dist(here.at, data.places[x.id].at) / 1000);
@@ -623,8 +623,8 @@
       put('b', '', x.name);
       if (x.s !== null) {
         put('span', 'care', x.s ? `졸음 ${dur(x.s)}` : '졸음 없음');
-        const bar = known && x.s && put('span', 'bar', '');
-        if (bar) { const i = document.createElement('i'); i.className = 'drive'; i.style.width = `${(100 * x.s) / max}%`; bar.append(i); }
+        const bar = known && put('span', 'bar', '');
+        if (bar && x.s) { const i = document.createElement('i'); i.className = 'drive'; i.style.width = `${(100 * x.s) / max}%`; bar.append(i); }
       }
       put('small', '', [near ? `직선거리 ${x.km}km` : x.r && dur(x.r.min), x.ai && `AI 답 ${x.ai.total}편 중 ${x.ai.n}편 추천`].filter(Boolean).join(', '));
       b.onclick = () => { $('pick').close(); if (x.id !== now) { cameFrom = null; $('to').value = x.id; choose(false); } };
