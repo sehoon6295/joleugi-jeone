@@ -154,7 +154,7 @@
      : nod && noGo() ? (sleep < TOO_LITTLE ? '잠이 모자라 계속 졸려요.' : '너무 오래 깨어 있어 졸려요.')
       : nod ? `${late || '졸리기 쉬워요.'} 말을 걸어 주세요.`
      : noGo() ? '자고 나서 출발하세요.'
-      : next === undefined ? '도착할 때까지 편한 길이에요.' : `${dur(next - m)}은 편한 길이에요.`;
+      : next === undefined ? '도착할 때까지 졸릴 걱정 없어요.' : `${dur(next - m)}은 졸릴 걱정 없어요.`;
     if (seen === 'end') { btn.classList.add('off'); btn.disabled = true; }
     put('where', seen === 'end' ? data.places[$('to').value].name : rest ? rest[1] : roadAt(m) || (m ? '이름 없는 길' : '출발'));
     put('here', seen === 'end' ? `${clock(route.min)}에 도착해요.` : say);
@@ -256,7 +256,7 @@
       : upTooLong() ? '자고 나서 출발하세요'
       : left ? `${n ? `${times} 눈 붙여도` : '눈을 붙이지 않으면'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
       : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
-      : '편하게 갈 수 있는 길이에요';
+      : '졸음 걱정 없이 갈 수 있어요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
     put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `안 붙이면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
@@ -328,7 +328,7 @@
     const names = via.length > 2 ? `${via[0][1]} 등 ${via.length}곳` : via.map((r) => r[1]).join(', ');
     $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${to.name}까지 가는 길을 엽니다.` : `눈 붙일 곳을 고르면 들르는 길로 엽니다.`}${picked.length > VIA ? ` 앞의 ${VIA}곳까지만 담겨요.` : ''} 카카오맵이 그때 교통 상황으로 길을 다시 잡아요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
   }
-  // ---- 함께 추천된 곳 중 길이 더 편한 한 곳 ----
+  // ---- 함께 추천된 곳 중 졸음이 짧은 한 곳 ----
   // 고르는 방법은 engine.js 의 easier. 질문별 페이지와 첫 화면의 비교도 같은 것을 쓴다.
   const strain = (r) => Engine.strain(r, { dep: depMin(), up: upAt(), sleep });
   const askOf = (id) => said && said.places[id] && said.places[id].slug;
@@ -342,7 +342,7 @@
     if (!m) return;
     const ra = old || route, rb = old ? route : m.r, a = strain(ra), b = strain(rb), first = old ? cameFrom : id, other = old ? id : m.id, d = rb.min - ra.min;
     const far = !d ? '가는 시간은 같아요.' : Math.abs(d) <= 20 ? `가는 시간은 ${dur(Math.abs(d))} 차이예요.` : `가는 시간은 ${dur(Math.abs(d))} ${d < 0 ? '짧아요' : '길어요'}.`;
-    $('mateh').textContent = old ? `${name(first)}${!noGo() && b < a ? '보다 편한 길이에요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
+    $('mateh').textContent = old ? `${name(first)}${!noGo() && b < a ? '보다 졸음이 짧아요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
     $('matesub').textContent = `${far}${stops.size && !noGo() ? ' 눈 붙이지 않고 갈 때로 견줬어요.' : ''}`;
     // 졸리기 쉬운 시간을 막대로 견준다
     const max = Math.max(a, b, 1), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -350,7 +350,7 @@
     $('matemsg').replaceChildren(...[[first, a], [other, b]].flatMap(([p, s]) => {
       const bar = el('span', 'bar'), em = el('em');
       if (s) { const i = el('i', 'drive'); i.style.width = `${(100 * s) / max}%`; bar.append(i); }
-      em.append(s ? `졸음 ${dur(s)}` : '편한 길');
+      em.append(s ? `졸음 ${dur(s)}` : '졸음 없음');
       return [el('b', '', name(p)), bar, em];
     }));
     $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
@@ -515,7 +515,7 @@
     if (y < 0 || y > innerHeight * 0.6) $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 편한 길부터 ----
+  // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 졸음 짧은 길부터 ----
   function pickList(g) {
     const now = $('to').value;
     const rows = [...g.children].map((o) => {
@@ -537,7 +537,7 @@
       if (x.id === now) b.setAttribute('aria-current', 'true');
       put('b', '', x.name);
       if (x.s !== null) {
-        put('span', 'care', x.s ? `졸음 ${dur(x.s)}` : '편한 길');
+        put('span', 'care', x.s ? `졸음 ${dur(x.s)}` : '졸음 없음');
         const bar = known && x.s && put('span', 'bar', '');
         if (bar) { const i = document.createElement('i'); i.className = 'drive'; i.style.width = `${(100 * x.s) / max}%`; bar.append(i); }
       }

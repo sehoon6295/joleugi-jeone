@@ -9,7 +9,7 @@ function shareCards({ conf, said, data }) {
   const all = asks.flatMap((a) => a.spots).filter((s) => s.from === 'seoul');
  return [
     { file: 'home', lines: ['눈 붙이고', '갈래요?'], spot: [...all].sort((p, q) => q.all - p.all)[0] },
-    ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '어디가 편할까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
+    ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '얼마나 졸릴까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, from: data.origins[c.spot.from], route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
 
