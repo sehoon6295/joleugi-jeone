@@ -320,48 +320,34 @@
     $('altbtn').textContent = alt === 0 ? '이 길로 보기' : '빠른 길로 돌아가기';
   }
   // ---- 함께 추천된 곳 중 길이 더 편한 한 곳 ----
-  // 한 답 안에 함께 나온 횟수를 질문별로 세고, 가장 많이 함께 나온 질문을 남긴다.
-  function mates(id) {
-    const out = {};
-    for (const [slug, q] of Object.entries((said && said.questions) || {})) {
-      const n = {};
-      for (const set of q.together) if (set.includes(id)) for (const p of set) if (p !== id) n[p] = (n[p] || 0) + 1;
-      for (const p in n) if (!out[p] || n[p] > out[p].n) out[p] = { id: p, n: n[p], slug, q };
-    }
-    return Object.values(out).filter((m) => m.n >= 2 && said.places[m.id]).sort((a, b) => b.n - a.n);
-  }
+  // 고르는 방법은 engine.js 의 easier. 질문별 페이지와 첫 화면의 비교도 같은 것을 쓴다.
   const strain = (r) => Engine.strain(r, { dep: depMin(), up: upAt(), sleep });
-  // 조심할 시간이 모두 합쳐 절반 이하로 줄고, 졸음과 멀미 어느 쪽도 5분 넘게 늘지 않는 곳. 함께 나온 횟수가 같으면 가는 시간이 비슷한 곳을 먼저 권한다.
-  function easier(id) {
-    if (noGo()) return null;
-    const me = strain(route), sum = me.drive + me.side;
-    return mates(id).map((m) => ({ ...m, r: (routesOf(m.id) || [])[0] })).filter((m) => {
-      if (!m.r || m.r.min > route.min + 20) return false;
-      m.s = strain(m.r);
-      const left = m.s.drive + m.s.side;
-      return m.s.drive <= me.drive + 5 && m.s.side <= me.side + 5 && left <= sum / 2 && sum - left >= 15;
-    }).sort((a, b) => b.n - a.n || Math.abs(a.r.min - route.min) - Math.abs(b.r.min - route.min))[0] || null;
-  }
+  const askOf = (id) => said && said.places[id] && said.places[id].slug;
+  const mates = (id) => Engine.mates(said, id, askOf(id));
+  const easier = (id) => (noGo() ? null : Engine.easier(said, id, askOf(id), (p) => (p === id ? route : (routesOf(p) || [])[0]), { dep: depMin(), up: upAt(), sleep }));
   let cameFrom = null; // 권한 곳으로 옮겨 왔을 때 원래 보던 곳
   function drawMate() {
     const id = $('to').value, box = $('mate'), name = (p) => data.places[p].name, less = (k, a, b) => (!a && !b ? '' : a === b ? `${k} ${dur(a)} 그대로` : `${k} ${a ? dur(a) : '없음'} → ${b ? dur(b) : '없음'}`);
     const old = cameFrom && (routesOf(cameFrom) || [])[0], m = old ? mates(cameFrom).find((x) => x.id === id) : easier(id);
     box.hidden = !m;
     if (!m) return;
-    const a = strain(old || route), b = strain(old ? route : m.r), first = old ? cameFrom : id, other = old ? id : m.id;
+    const ra = old || route, rb = old ? route : m.r, a = strain(ra), b = strain(rb), first = old ? cameFrom : id, other = old ? id : m.id, d = rb.min - ra.min;
+    const far = !d ? '가는 시간은 같아요' : Math.abs(d) <= 20 ? `가는 시간은 ${dur(Math.abs(d))} 차이예요` : `가는 시간은 ${dur(Math.abs(d))} ${d < 0 ? '짧아요' : '길어요'}`;
     $('mateh').textContent = old ? `${name(first)}${!noGo() && b.drive + b.side < a.drive + a.side ? '보다 편한 길이에요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
-    $('matemsg').replaceChildren(...(noGo() ? [] : [less('졸음', a.drive, b.drive), less('멀미', a.side, b.side), stops.size ? '쉬지 않고 갈 때예요' : '']).filter(Boolean).map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
+    $('matemsg').replaceChildren(...(noGo() ? [] : [less('졸음', a.drive, b.drive), less('멀미', a.side, b.side), far, stops.size ? '쉬지 않고 갈 때예요' : '']).filter(Boolean).map((s) => { const e = document.createElement('span'); e.textContent = s; return e; }));
     $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
     $('matelink').textContent = `GenRank.com, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주`;
     $('matelink').href = `https://www.genrank.com/ko-kr/q/${m.slug}`;
     $('matebtn').textContent = old ? '돌아가기' : '길 보기';
     $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); };
   }
-  // 내 위치에서 출발하면 미리 계산한 길이 없다. 더 가깝고 자주 함께 나온 세 곳까지만 천천히 물어본다.
+  // 내 위치에서 출발하면 미리 계산한 길이 없다. 함께 나온 곳 중 거리가 비슷한 한 곳과 가장 가까운 두 곳만 천천히 물어본다.
   async function askMates(id) {
     const to = $('to').value, far = Engine.dist(here.at, data.places[to].at);
     if (cameFrom || noGo() || Object.values(strain(route)).reduce((x, y) => x + y) < 15) return;
-    const list = mates(to).filter((m) => { const p = data.places[m.id], x = Engine.dist(here.at, p.at); return p.jeju === here.jeju && x > 3000 && x < far * 0.9; }).slice(0, 3);
+    const all = mates(to).map((m) => ({ ...m, x: Engine.dist(here.at, data.places[m.id].at) })).filter((m) => data.places[m.id].jeju === here.jeju && m.x > 3000 && m.x < far * 1.1);
+    const own = all.some((m) => m.own) ? all.filter((m) => m.own) : all, like = [...own].sort((p, q) => Math.abs(p.x - far) - Math.abs(q.x - far))[0];
+    const list = like ? [like, ...own.filter((m) => m !== like).sort((p, q) => p.x - q.x).slice(0, 2)] : [];
     for (const m of list) {
       if (here.routes[m.id]) continue;
       await new Promise((ok) => setTimeout(ok, 1200));

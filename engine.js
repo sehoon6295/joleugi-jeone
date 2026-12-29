@@ -257,5 +257,35 @@
     return out.sort((a, b) => a - b);
   }
 
-  global.Engine = { plan, VIA, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
+  // ---- 함께 추천된 곳 중 길이 더 편한 한 곳 ----
+  // 한 답 안에 id 와 함께 나온 횟수를 질문별로 센다. slug 질문에서 함께 나온 것을 먼저 치고, 나머지는 가장 많이 함께 나온 질문을 남긴다.
+  function mates(said, id, slug) {
+    const out = {};
+    for (const [s, q] of Object.entries((said && said.questions) || {})) {
+      const n = {}, own = s === slug;
+      for (const set of q.together) if (set.includes(id)) for (const p of set) if (p !== id) n[p] = (n[p] || 0) + 1;
+      for (const p in n) if (n[p] >= 2 && said.places[p] && (!out[p] || own > out[p].own || (own === out[p].own && n[p] > out[p].n))) out[p] = { id: p, n: n[p], slug: s, q, own };
+    }
+    return Object.values(out).sort((a, b) => b.own - a.own || b.n - a.n);
+  }
+  // a 길보다 b 길이 편한지. 졸음과 멀미 어느 쪽도 5분 넘게 늘지 않고, 조심할 시간이 15분 이상 줄어야 한다.
+  // same: 가는 시간이 20분 안쪽으로 비슷하다. 가까워서 줄어든 만큼(짧아진 분)을 빼고도 15분 이상 줄어야 한다.
+  // 아니면 더 가까운 곳이고, 이때는 절반 이하로 줄어야 한다. 기준값은 앱이 정했다.
+  const NEAR = 20, SAVE = 15;
+  function better(a, b, who) {
+    const x = strain(a, who), y = strain(b, who), sum = x.drive + x.side, left = y.drive + y.side, closer = a.min - b.min, extra = sum - left - Math.max(0, closer);
+    if (closer < -NEAR || y.drive > x.drive + 5 || y.side > x.side + 5 || sum - left < SAVE) return null;
+    const same = closer <= NEAR && extra >= SAVE;
+    return same || left <= sum / 2 ? { same, extra, left } : null;
+  }
+  // 같은 질문, 가는 시간이 비슷한 곳, 조심할 시간이 짧은 곳, 자주 함께 나온 곳 순으로 하나를 고른다.
+  function easier(said, id, slug, routeOf, who) {
+    const me = routeOf(id);
+    return (me && mates(said, id, slug).map((m) => { const r = routeOf(m.id), b = r && better(me, r, who); return b && { ...m, ...b, r }; }).filter(Boolean)
+      .sort((a, b) => b.own - a.own || b.same - a.same || a.left - b.left || b.n - a.n || b.r.min - a.r.min)[0]) || null;
+  }
+  // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
+  const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
+
+  global.Engine = { mates, easier, dullLate, plan, VIA, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, bigCut, dayPart, sway, drowsy, long, total, strain };
 })(window);

@@ -15,16 +15,22 @@ function asksOf({ conf, said, data }) {
       return { id, n, from, min: r.min, s, all: s.drive + s.side, name: data.places[id].name };
     }).filter(Boolean).sort((a, b) => (a.from === 'jeju') - (b.from === 'jeju') || a.all - b.all || a.min - b.min);
     const near = Object.entries(q.counts).filter(([id, n]) => n >= 2 && data.places[id] && !spots.some((s) => s.id === id)).map(([id]) => data.places[id].name);
-    // 가장 많이 추천된 곳보다 더 편한 곳이 따로 있는지. 서울에서 차로 갈 때, 조심할 시간이 15분 넘게 차이 나야 다르다고 본다.
-    const land = spots.filter((s) => s.from === 'seoul'), most = Math.max(...land.map((s) => s.n)), tops = land.filter((s) => s.n === most), best = land[0], top = tops[0];
+    // 서울에서 차로 가는 곳 중 가장 많이 추천된 곳(같은 수면 모두)과, 가장 편한 곳
+    const land = spots.filter((s) => s.from === 'seoul'), most = Math.max(...land.map((s) => s.n)), tops = land.filter((s) => s.n === most), best = land[0];
     const closer = Object.entries(q.counts).some(([id, n]) => n > most && data.places[id] && !spots.some((s) => s.id === id)); // 길을 계산하지 않은 가까운 곳이 더 많이 추천됐으면 견주지 않는다
-    const fact = land.length < 2 || closer ? null : { best, top, tops, other: top.all - best.all >= 15 };
-    return { slug, file, label, q, spots, near, fact };
+    // 가장 많이 추천된 곳마다 함께 추천된 더 편한 곳을 앱과 같은 방법으로 찾는다(engine.js 의 easier).
+    // 가는 시간이 비슷한데도 차이가 큰 짝을 먼저 쓴다. 가까워서 편한 것은 당연한 말이라 뒤로 둔다.
+    const pairs = closer ? [] : tops.map((top) => {
+      const m = Engine.easier(said, top.id, slug, (p) => (data.routes[`seoul-${p}`] || [])[0], WHO), to = m && m.own && land.find((s) => s.id === m.id);
+      return to && (m.same || top.min - to.min <= 60) && { top, to, same: m.same, extra: m.extra }; // 한 시간 넘게 가까운 곳이 편한 것은 말하지 않는다
+    }).filter(Boolean).sort((a, b) => b.same - a.same || (a.same ? b.extra - a.extra : 0));
+    return { slug, file, label, q, spots, near, land, most, tops, best, closer, fact: pairs[0] || null };
   }).filter((a) => a.spots.length);
 }
-// 첫 화면이 처음 보여 줄 길. 그 주에 지리산이 추천되지 않았으면 맨 앞에 나온 곳으로 한다.
-const startOf = ({ said, data }) => ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]);
-
+// 첫 화면에 보여 줄 짝: 가는 시간이 비슷한데 차이가 가장 큰 질문. 없으면 더 가까운 곳이 편한 질문.
+const homeOf = (asks) => asks.filter((a) => a.fact).sort((a, b) => b.fact.same - a.fact.same || b.fact.extra - a.fact.extra)[0];
+// 첫 화면이 처음 보여 줄 길. 맨 위에서 말한 곳과 같은 곳으로 한다.
+const startOf = ({ asks, said, data }) => (homeOf(asks) ? homeOf(asks).fact.top.id : ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]));
 function makePages({ template, conf, said, data }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
@@ -45,49 +51,53 @@ function makePages({ template, conf, said, data }) {
       <li><a href="?to=${s.id}&amp;from=${s.from}" data-to="${s.id}" data-from="${s.from}"><span><b>${esc(s.name)}</b><small>${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></span><span class="care">${care.length ? care.join('<br>') : '편한 길'}</span></a></li>`;
   };
   const lead = (a) => {
-    const land = a.spots.filter((s) => s.from === 'seoul'), best = land[0], worst = land[land.length - 1];
+    const { land, tops, best } = a, worst = land[land.length - 1], top = tops[0];
     if (land.length < 2) return '';
     if (!worst.all) return '서울에서 가는 길은 모두 편한 편입니다.';
-    if (a.fact && a.fact.other) {
-      const { tops, top } = a.fact, names = tops.map((s) => s.name), said = names.length === 2 ? `${josa(names[0], '과', '와')} ${names[1]}` : names.length > 3 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
-      return `AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 가장 편한 길은 ${esc(best.name)} 가는 길입니다. 졸음과 멀미를 조심할 시간이 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)}, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
+    if (!a.closer && top.all - best.all >= 15) {
+      const names = tops.map((s) => s.name), said = names.length === 2 ? `${josa(names[0], '과', '와')} ${names[1]}` : names.length > 3 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
+      const far = a.spots.some((s) => s.from !== 'seoul' && s.n >= a.most); // 제주에도 그만큼 추천된 곳이 있으면 차로 가는 곳 중이라고 밝힌다
+      return `${far ? '서울에서 차로 가는 곳 중 ' : ''}AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 가장 편한 길은 ${esc(best.name)} 가는 길입니다. 졸음과 멀미를 조심할 시간이 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)}, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
     }
     return `서울에서는 ${esc(best.name)}까지 가는 길이 가장 편합니다. ${esc(josa(worst.name, '은', '는'))} 졸음과 멀미를 조심할 시간이 ${dur(worst.all)}으로 가장 깁니다.`;
-  };
-  const askList = (now) => `
+  };  const askList = (now) => `
     <h3>다른 여행지</h3>
     <ul class="list">${asks.filter((a) => a !== now).map((a) => `
       <li><a href="${a.file}.html"><span><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></span></a></li>`).join('')}
     </ul>
   `;
-  const known = asks.filter((a) => a.fact), other = known.filter((a) => a.fact.other), mostly = other.length * 2 > known.length;
+  const other = asks.filter((a) => a.fact && a.fact.same);
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
-  // 맨 위에 보여 줄 사실: 가장 많이 추천된 곳과 가장 편한 곳을 나란히 둔다. 첫 화면은 추천이 가장 많이 몰린 질문, 그중 차이가 가장 큰 것을 고른다.
-  const gap = (a) => a.fact.top.all - a.fact.best.all;
-  const factBox = (a, home) => (!a || !a.fact || !a.fact.other ? '' : `
+  // 맨 위에 보여 줄 사실: 가장 많이 추천된 곳과, 함께 추천된 더 편한 곳을 나란히 둔다.
+  const factBox = (a, home) => {
+    if (!a || !a.fact) return '';
+    const { top, to, same } = a.fact, d = Math.abs(top.min - to.min), drowsy = top.s.side === to.s.side;
+    // 가는 시간이 비슷한데 차이 나는 까닭. 오래 달린 뒤의 길이 뚜렷이 더 단조로울 때만 말한다.
+    const late = (s) => Engine.dullLate(data.routes[`${s.from}-${s.id}`][0]), why = drowsy && late(top) - late(to) >= 15 ? ` ${esc(top.name)} 길은 오래 달린 뒤에도 곧게 이어져요.` : '';
+    return `
   <section id="fact">
-    <h2>${home ? (mostly ? '많이 추천된 곳이 가장 편한 곳은 아니에요' : '많이 추천된 곳보다 편한 곳이 있어요') : `가장 많이 추천된 ${esc(a.fact.top.name)}보다 ${esc(josa(a.fact.best.name, '이', '가'))} 편해요`}</h2>
-    <p>서울에서 오전 10시에 ${home ? `${esc(josa(a.label, '으로', '로'))} ` : ''}떠날 때, 졸음과 멀미를 조심할 시간입니다. ${home ? `질문 ${known.length}개 중 ${other.length}개가 이랬어요. <a href="#asks">모두 보기</a>` : '<a href="#picks">추천한 곳 모두 보기</a>'}</p>
-    <ul class="list">${row(a, a.fact.top)}${row(a, a.fact.best)}
+    <h2>${esc(top.name)}보다 ${esc(to.name)} 가는 길이 ${drowsy ? '덜 졸려요' : '편해요'}</h2>
+    <p>${same ? `서울에서 오전 10시에 떠나면 가는 시간은 ${d ? `${d}분 차이인데` : '같은데'}, 조심할 시간은 ${dur(top.all - to.all)} 차이 나요.${why}` : `서울에서 오전 10시에 떠날 때, 졸음과 멀미를 조심할 시간입니다. ${esc(josa(to.name, '이', '가'))} ${dur(d)} 더 가까워요.`} ${home ? (other.length > 1 ? `질문 ${asks.length}개 중 ${other.length}개에 이런 곳이 있어요. <a href="#asks">모두 보기</a>` : '<a href="#asks">다른 질문 보기</a>') : '<a href="#picks">추천한 곳 모두 보기</a>'}</p>
+    <ul class="list">${row(a, top)}${row(a, to)}
     </ul>
     <p class="src">출처: ${source(a)}, ${week}</p>
   </section>
-  `);
-  // 첫 화면 아래쪽: 질문마다 많이 추천된 곳과 가장 편한 곳을 견준다. 매주 새 답으로 다시 센다.
+  `;
+  };
+  // 첫 화면 아래쪽: 질문마다 가는 시간이 비슷한 곳끼리 견준다. 매주 새 답으로 다시 센다.
   const facts = () => {
     // "변산 고사포 야영장"처럼 질문 이름과 겹치는 끝말은 뺀다
     const short = (name, label) => { const w = name.split(' '); return w.length > 1 && label.split(' ').includes(w[w.length - 1]) ? w.slice(0, -1).join(' ') : name; };
-    const line = ({ fact: f, q, label }) => (!f ? `“${esc(q.title)}”` : f.other ? `${esc(short(f.top.name, label))} → ${esc(short(f.best.name, label))}` : f.top === f.best ? `많이 추천된 ${esc(josa(f.best.name, '이', '가'))} 가장 편해요` : `많이 추천된 ${esc(f.top.name)}도 편한 편이에요`);
+    const line = ({ fact: f, land, best, q, label }) => (f && f.same ? `${esc(short(f.top.name, label))} → ${esc(short(f.to.name, label))}` : land.length > 1 ? `${esc(short(best.name, label))} 가는 길이 가장 편해요` : `“${esc(q.title)}”`);
     return `
     <h3>${other.length ? '질문마다 견줘 봤어요' : '여행지별로 가는 길 보기'}</h3>${other.length ? `
-    <p>서울에서 차로 갈 때, 질문 ${known.length}개 중 ${other.length}개는 AI가 가장 많이 추천한 곳보다 더 편한 곳이 따로 있었습니다. 시간은 졸음과 멀미를 조심할 시간입니다.</p>` : ''}
-    <ul class="list">${asks.map((a) => `
-      <li><a href="q/${a.file}.html"><span><b>${esc(a.label)}</b><small>${line(a)}</small></span>${a.fact && a.fact.other ? `<span class="care">${dur(a.fact.top.all)} → ${a.fact.best.all ? dur(a.fact.best.all) : '없음'}</span>` : ''}</a><p class="src">${source(a)}</p></li>`).join('')}
+    <p>서울에서 차로 갈 때, 질문 ${asks.length}개 중 ${other.length}개에는 AI가 많이 추천한 곳과 가는 시간이 비슷하면서 더 편한 곳이 있었습니다. 오른쪽은 졸음과 멀미를 조심할 시간입니다.</p>` : ''}
+    <ul class="list">${[...other, ...asks.filter((a) => !other.includes(a))].map((a) => `
+      <li><a href="q/${a.file}.html"><span><b>${esc(a.label)}</b><small>${line(a)}</small></span>${other.includes(a) ? `<span class="care">${dur(a.fact.top.all)} → ${a.fact.to.all ? dur(a.fact.to.all) : '없음'}</span>` : ''}</a><p class="src">${source(a)}</p></li>`).join('')}
     </ul>
-    <p class="src">오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다. 추천한 답 수는 질문마다 적은 GenRank.com 페이지에서 볼 수 있습니다. ${week}</p>
+    <p class="src">가장 많이 추천된 곳이 여럿이면 모두 견줬고, 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때입니다. 추천한 답 수는 질문마다 적은 GenRank.com 페이지에서 볼 수 있습니다. ${week}</p>
   `;
-  };
-  // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
+  };  // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const pic = (path, name) => `${conf.site ? site : path.includes('/') ? '../' : ''}og/${name}.png?v=${said.week}`;
   const head = (html, title, desc, path, name) => html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
@@ -113,15 +123,15 @@ function makePages({ template, conf, said, data }) {
 
   const out = {};
   let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸리고 어디서 멀미할까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간과 멀미하기 쉬운 구간을 출발 전에 봅니다.', '', 'home');
-  home = put(home, 'fact', factBox([...other].sort((a, b) => b.fact.top.n / b.q.total - a.fact.top.n / a.q.total || gap(b) - gap(a))[0], true));
+  home = put(home, 'fact', factBox(homeOf(asks), true));
   home = put(home, 'asks', facts());
-  const start = startOf({ said, data });
+  const start = startOf({ asks, said, data });
   home = link(say(home, start, 'seoul'), said.places[start].slug).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
-    const title = `${a.label} 가는 길, 어디가 편할까`, land = a.spots.filter((s) => s.from === 'seoul');
-    const first = [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 가장 많이 추천된 곳
+    const title = `${a.label} 가는 길, 어디가 편할까`, { land } = a;
+    const first = a.fact ? a.fact.top : [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 맨 위에서 말한 곳. 없으면 가장 많이 추천된 곳
     let h = head(template, `${title} | 꾸벅꿀렁`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
     h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${first.id}">`)
       .replace('href="style.css"', 'href="../style.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
@@ -134,7 +144,7 @@ function makePages({ template, conf, said, data }) {
     h = put(h, 'picks', `
   <section id="picks">
     <h3>AI가 추천한 ${esc(a.label)}, 편한 길부터</h3>
-    <p>${a.fact && a.fact.other ? '' : `${lead(a)} `}오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때로 계산했습니다.${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
+    <p>${lead(a)} 오전 7시에 일어나 10시에 출발하고, 7시간 잔 사람이 쉬지 않고 갈 때로 계산했습니다.${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s)).join('')}
     </ul>
     <p class="src">시간은 조심할 구간의 길이입니다. 추천한 답 수는 ${source(a)}, ${week}</p>

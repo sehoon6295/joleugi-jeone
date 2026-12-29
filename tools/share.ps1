@@ -18,7 +18,11 @@ try {
   $page = Start-Process $browser -PassThru -RedirectStandardOutput "$tmp\dom.html" -RedirectStandardError "$tmp\err.txt" -ArgumentList "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$tmp\profile`" --virtual-time-budget=20000 --dump-dom $url"
   if (-not $page.WaitForExit(90000)) { throw 'the browser took too long' }
   $page.WaitForExit()
-  $dom = [IO.File]::ReadAllText("$tmp\dom.html")
+  # The browser's helper processes can hold the file for a moment after it exits
+  for ($i = 0; ; $i++) {
+    try { $dom = [IO.File]::ReadAllText("$tmp\dom.html"); break }
+    catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 250 }
+  }
   if ($dom -match 'data-error="([^"]*)"') { throw "drawing failed: $($Matches[1])" }
   $found = [regex]::Matches($dom, '<img id="([a-z-]+)" src="data:image/png;base64,([A-Za-z0-9+/=]+)"')
   if ($dom -notmatch 'data-done="(\d+)"' -or [int]$Matches[1] -ne $found.Count) { throw 'drawing did not finish' }

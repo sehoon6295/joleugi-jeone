@@ -1,5 +1,5 @@
 // 링크를 공유할 때 뜨는 그림(og/*.png, 1200x630). share.html 이 그리고, share.ps1 이 파일로 저장한다.
-// 그래프는 꾸민 것이 아니라 그 질문에서 조심할 시간이 가장 긴 길을 앱과 같은 계산으로 그린 것이다.
+// 그래프는 꾸민 것이 아니라 그 질문에서 조심할 시간이 가장 긴 길을 앱과 같은 계산으로 그린 것이다. 첫 화면 그림은 졸음과 멀미가 모두 긴 길로 그린다.
 const SHARE_W = 1200, SHARE_H = 630;
 const INK = '#1d2b22', PAPER = '#f4f6f0', ROADC = '#2b332e', LANE = '#f2c230', BLUE = '#2f62a3', RED = '#c93f28';
 const FONT = '"Pretendard Variable"';
@@ -7,9 +7,9 @@ const FONT = '"Pretendard Variable"';
 function shareCards({ conf, said, data }) {
   const asks = asksOf({ conf, said, data });
   const all = asks.flatMap((a) => a.spots).filter((s) => s.from === 'seoul');
-  const start = startOf({ said, data });
+  const both = (s) => Math.min(s.s.drive, s.s.side);
   return [
-    { file: 'home', lines: ['가는 길 어디서 졸리고', '어디서 멀미할까'], spot: all.find((s) => s.id === start) || all[0] },
+    { file: 'home', lines: ['가는 길 어디서 졸리고', '어디서 멀미할까'], spot: [...all].sort((p, q) => both(q) - both(p) || q.all - p.all)[0] },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '어디가 편할까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, from: data.origins[c.spot.from], route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
