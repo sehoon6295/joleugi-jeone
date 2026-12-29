@@ -468,6 +468,10 @@
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     if (wake === null) $('wake').value = `${String(Math.floor(wakeMin() / 60)).padStart(2, '0')}:${String(wakeMin() % 60).padStart(2, '0')}`;
     const up = upAt(), woke = `${hm(wakeMin())}에 일어났다면`;
+    // 새벽(0~6시)에 고속도로를 10분 넘게 달리면 실제 사고 자료를 보여 준다. 쉬는 시간도 시계에 더한다.
+    let dawn = 0, rested = 0;
+    for (let i = 0; i < route.min; i++) { if (stops.has(i)) rested += REST; if ((depMin() + i + rested) % 1440 < 360 && /고속도로/.test(roadAt(i))) dawn++; }
+    $('dawn').hidden = dawn < 10;
     $('wakemsg').hidden = sleep < TOO_LITTLE || up + route.min <= LONG_UP;
     $('wakemsg').classList.toggle('warn', upTooLong() || up >= LONG_UP);
     $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요. 자고 나서 출발하세요. 쉬어 가는 것만으로는 부족해요.`
