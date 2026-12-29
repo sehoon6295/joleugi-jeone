@@ -70,7 +70,10 @@ try {
       if (-not $n) { continue }
       $sum[$p.Name] = $n + [int]$sum[$p.Name]
       if (-not $found[$p.Name] -or $n -gt $found[$p.Name].n) {
-        $found[$p.Name] = [ordered]@{ slug = $slug; group = [string]$prop.Value; title = [string]$res.question.text; n = $n; total = $answers.Count }
+        # The GenRank page of this place: the name used most often in these answers.
+        $used = @($answers | ForEach-Object { $_.entities } | ForEach-Object { [string]$_.slug } | Where-Object { $names -ccontains $_ })
+        $e = $names | Sort-Object @{ Expression = { $x = $_; @($used | Where-Object { $_ -ceq $x }).Count }; Descending = $true }, @{ Expression = { [array]::IndexOf($names, $_) } } | Select-Object -First 1
+        $found[$p.Name] = [ordered]@{ slug = $slug; group = [string]$prop.Value; title = [string]$res.question.text; n = $n; total = $answers.Count; e = [string]$e }
       }
     }
     # Which places each single answer recommended together.

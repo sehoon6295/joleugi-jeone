@@ -185,7 +185,9 @@ i.drive { background: var(--drive); }
 .bar { display: flex; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .bar i { display: block; height: 100%; }
 .bar i + i { box-shadow: inset 2px 0 var(--panel); }
-#matebtn { flex: none; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--tint); color: var(--tintink); font-weight: 700; }
+#matebtn, .again { flex: none; min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--tint); color: var(--tintink); font-weight: 700; }
+.again { margin-top: 12px; }
+.again:disabled { opacity: .5; }
 #matebtn { width: 100%; margin-top: 16px; }
 
 /* 여행지 고르기 창. 휴대폰에서는 아래에서 올라온다 */
@@ -243,7 +245,7 @@ i.drive { background: var(--drive); }
 .pairs .src { margin-top: auto; padding-top: 12px; }
 .pairs p:not(.src) { margin-top: 0; font-size: 14px; color: var(--soft); }
 #asks h3.more { margin-top: 26px; font-size: 16px; }
-#asks .list .src { margin-top: -8px; padding: 0 42px 13px 18px; }
+:is(#picks, #asks) .list .src { margin-top: -8px; padding: 0 42px 13px 18px; }
 #ai p:not(.src) { margin-top: 4px; }
 #ai .src { margin-top: 8px; }
 

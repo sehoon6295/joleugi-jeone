@@ -50,6 +50,7 @@
   <section class="road" aria-labelledby="answer">
     <p id="say" aria-live="polite" aria-atomic="true">서울에서 전주 한옥마을까지 2시간 44분</p>
     <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
+    <button type="button" id="retry" class="again" hidden>다시 불러오기</button>
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
       
@@ -89,7 +90,7 @@
     <p id="matesub"></p>
     <div id="matemsg" class="bars"></div>
     <button type="button" id="matebtn"></button>
-    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general"></a></p>
+    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general"></a><span id="matespots"></span></p>
   </section>
 
   </div>
@@ -98,20 +99,20 @@
     <h2>AI가 추천한 관광 명소, 졸음 짧은 순서로</h2>
     <p>AI가 가장 많이 추천한 곳은 전주 한옥마을과 경주 대릉원이지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 단양 도담삼봉입니다. 졸리기 쉬운 시간이 전주 한옥마을은 32분, 단양 도담삼봉은 없습니다. 서울 성수동은 서울에서 가까워 뺐습니다.</p>
     <ul class="list">
-      <li><a href="?to=dodam&amp;from=seoul" data-to="dodam" data-from="seoul"><b>단양 도담삼봉</b><span class="care">졸음 없음</span><span class="bar"></span><small>2시간 25분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=seoraksan&amp;from=seoul" data-to="seoraksan" data-from="seoul"><b>설악산</b><span class="care">졸음 21분</span><span class="bar"><i class="drive" style="width:13.3%"></i></span><small>2시간 41분, AI 답 6편 중 3편 추천</small></a></li>
-      <li><a href="?to=jeonju&amp;from=seoul" data-to="jeonju" data-from="seoul"><b>전주 한옥마을</b><span class="care">졸음 32분</span><span class="bar"><i class="drive" style="width:20.3%"></i></span><small>2시간 44분, AI 답 6편 중 5편 추천</small></a></li>
-      <li><a href="?to=anmok&amp;from=seoul" data-to="anmok" data-from="seoul"><b>강릉 안목해변</b><span class="care">졸음 32분</span><span class="bar"><i class="drive" style="width:20.3%"></i></span><small>3시간 6분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=gyeongpo&amp;from=seoul" data-to="gyeongpo" data-from="seoul"><b>강릉 경포</b><span class="care">졸음 46분</span><span class="bar"><i class="drive" style="width:29.1%"></i></span><small>2시간 59분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=gyeongju&amp;from=seoul" data-to="gyeongju" data-from="seoul"><b>경주 대릉원</b><span class="care">졸음 1시간 36분</span><span class="bar"><i class="drive" style="width:60.8%"></i></span><small>4시간 10분, AI 답 6편 중 5편 추천</small></a></li>
-      <li><a href="?to=bulguksa&amp;from=seoul" data-to="bulguksa" data-from="seoul"><b>경주 불국사</b><span class="care">졸음 1시간 49분</span><span class="bar"><i class="drive" style="width:69.0%"></i></span><small>4시간 23분, AI 답 6편 중 3편 추천</small></a></li>
-      <li><a href="?to=suncheonman&amp;from=seoul" data-to="suncheonman" data-from="seoul"><b>순천만습지</b><span class="care">졸음 2시간 7분</span><span class="bar"><i class="drive" style="width:80.4%"></i></span><small>4시간 14분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=odongdo&amp;from=seoul" data-to="odongdo" data-from="seoul"><b>여수 오동도</b><span class="care">졸음 2시간 28분</span><span class="bar"><i class="drive" style="width:93.7%"></i></span><small>4시간 35분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=gamcheon&amp;from=seoul" data-to="gamcheon" data-from="seoul"><b>부산 감천문화마을</b><span class="care">졸음 2시간 29분</span><span class="bar"><i class="drive" style="width:94.3%"></i></span><small>4시간 57분, AI 답 6편 중 3편 추천</small></a></li>
-      <li><a href="?to=haeundae&amp;from=seoul" data-to="haeundae" data-from="seoul"><b>부산 해운대</b><span class="care">졸음 2시간 31분</span><span class="bar"><i class="drive" style="width:95.6%"></i></span><small>4시간 59분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=yonggungsa&amp;from=seoul" data-to="yonggungsa" data-from="seoul"><b>부산 해동용궁사</b><span class="care">졸음 2시간 38분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>5시간 6분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=hyeopjae&amp;from=jeju" data-to="hyeopjae" data-from="jeju"><b>협재해수욕장</b><span class="care">졸음 없음</span><span class="bar"></span><small>제주공항에서 36분, AI 답 6편 중 3편 추천</small></a></li>
-      <li><a href="?to=seongsan&amp;from=jeju" data-to="seongsan" data-from="jeju"><b>성산일출봉</b><span class="care">졸음 없음</span><span class="bar"></span><small>제주공항에서 55분, AI 답 6편 중 4편 추천</small></a></li>
+      <li><a href="?to=dodam&amp;from=seoul" data-to="dodam" data-from="seoul"><b>단양 도담삼봉</b><span class="care">졸음 없음</span><span class="bar"></span><small>2시간 25분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%8F%84%EB%8B%B4%EC%82%BC%EB%B4%89">GenRank.com 단양 도담삼봉</a></p></li>
+      <li><a href="?to=seoraksan&amp;from=seoul" data-to="seoraksan" data-from="seoul"><b>설악산</b><span class="care">졸음 21분</span><span class="bar"><i class="drive" style="width:13.3%"></i></span><small>2시간 41분, AI 답 6편 중 3편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%84%A4%EC%95%85%EC%82%B0">GenRank.com 설악산</a></p></li>
+      <li><a href="?to=jeonju&amp;from=seoul" data-to="jeonju" data-from="seoul"><b>전주 한옥마을</b><span class="care">졸음 32분</span><span class="bar"><i class="drive" style="width:20.3%"></i></span><small>2시간 44분, AI 답 6편 중 5편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%A0%84%EC%A3%BC-%ED%95%9C%EC%98%A5%EB%A7%88%EC%9D%84">GenRank.com 전주 한옥마을</a></p></li>
+      <li><a href="?to=anmok&amp;from=seoul" data-to="anmok" data-from="seoul"><b>강릉 안목해변</b><span class="care">졸음 32분</span><span class="bar"><i class="drive" style="width:20.3%"></i></span><small>3시간 6분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%95%88%EB%AA%A9%ED%95%B4%EB%B3%80">GenRank.com 강릉 안목해변</a></p></li>
+      <li><a href="?to=gyeongpo&amp;from=seoul" data-to="gyeongpo" data-from="seoul"><b>강릉 경포</b><span class="care">졸음 46분</span><span class="bar"><i class="drive" style="width:29.1%"></i></span><small>2시간 59분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EA%B0%95%EB%A6%89-%EA%B2%BD%ED%8F%AC%EB%8C%80%ED%95%B4%EC%88%98%EC%9A%95%EC%9E%A5">GenRank.com 강릉 경포</a></p></li>
+      <li><a href="?to=gyeongju&amp;from=seoul" data-to="gyeongju" data-from="seoul"><b>경주 대릉원</b><span class="care">졸음 1시간 36분</span><span class="bar"><i class="drive" style="width:60.8%"></i></span><small>4시간 10분, AI 답 6편 중 5편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%8C%80%EB%A6%89%EC%9B%90">GenRank.com 경주 대릉원</a></p></li>
+      <li><a href="?to=bulguksa&amp;from=seoul" data-to="bulguksa" data-from="seoul"><b>경주 불국사</b><span class="care">졸음 1시간 49분</span><span class="bar"><i class="drive" style="width:69.0%"></i></span><small>4시간 23분, AI 답 6편 중 3편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%B6%88%EA%B5%AD%EC%82%AC">GenRank.com 경주 불국사</a></p></li>
+      <li><a href="?to=suncheonman&amp;from=seoul" data-to="suncheonman" data-from="seoul"><b>순천만습지</b><span class="care">졸음 2시간 7분</span><span class="bar"><i class="drive" style="width:80.4%"></i></span><small>4시간 14분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%88%9C%EC%B2%9C%EB%A7%8C-%EC%8A%B5%EC%A7%80">GenRank.com 순천만습지</a></p></li>
+      <li><a href="?to=odongdo&amp;from=seoul" data-to="odongdo" data-from="seoul"><b>여수 오동도</b><span class="care">졸음 2시간 28분</span><span class="bar"><i class="drive" style="width:93.7%"></i></span><small>4시간 35분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%98%A4%EB%8F%99%EB%8F%84">GenRank.com 여수 오동도</a></p></li>
+      <li><a href="?to=gamcheon&amp;from=seoul" data-to="gamcheon" data-from="seoul"><b>부산 감천문화마을</b><span class="care">졸음 2시간 29분</span><span class="bar"><i class="drive" style="width:94.3%"></i></span><small>4시간 57분, AI 답 6편 중 3편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EA%B0%90%EC%B2%9C%EB%AC%B8%ED%99%94%EB%A7%88%EC%9D%84">GenRank.com 부산 감천문화마을</a></p></li>
+      <li><a href="?to=haeundae&amp;from=seoul" data-to="haeundae" data-from="seoul"><b>부산 해운대</b><span class="care">졸음 2시간 31분</span><span class="bar"><i class="drive" style="width:95.6%"></i></span><small>4시간 59분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%B6%80%EC%82%B0-%ED%95%B4%EC%9A%B4%EB%8C%80%ED%95%B4%EC%88%98%EC%9A%95%EC%9E%A5">GenRank.com 부산 해운대</a></p></li>
+      <li><a href="?to=yonggungsa&amp;from=seoul" data-to="yonggungsa" data-from="seoul"><b>부산 해동용궁사</b><span class="care">졸음 2시간 38분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>5시간 6분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%ED%95%B4%EB%8F%99-%EC%9A%A9%EA%B6%81%EC%82%AC">GenRank.com 부산 해동용궁사</a></p></li>
+      <li><a href="?to=hyeopjae&amp;from=jeju" data-to="hyeopjae" data-from="jeju"><b>협재해수욕장</b><span class="care">졸음 없음</span><span class="bar"></span><small>제주공항에서 36분, AI 답 6편 중 3편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%A0%9C%EC%A3%BC-%ED%98%91%EC%9E%AC%ED%95%B4%EC%88%98%EC%9A%95%EC%9E%A5">GenRank.com 협재해수욕장</a></p></li>
+      <li><a href="?to=seongsan&amp;from=jeju" data-to="seongsan" data-from="jeju"><b>성산일출봉</b><span class="care">졸음 없음</span><span class="bar"></span><small>제주공항에서 55분, AI 답 6편 중 4편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%84%B1%EC%82%B0%EC%9D%BC%EC%B6%9C%EB%B4%89">GenRank.com 성산일출봉</a></p></li>
     </ul>
     <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">GenRank.com “국내 관광 명소 추천해 줘”</a>, 2026년 12월 27일 주 측정</p>
   </section>
@@ -131,7 +132,8 @@
   <section id="ai">
     <h3 id="aih">AI 답에는 없던 말</h3>
     <p id="aimsg"></p>
-    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">GenRank.com</a>, <span id="aiweek"></span></p>
+    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">GenRank.com 질문</a>, <a id="aispot" href="https://www.genrank.com/ko-kr/e/%EC%A0%84%EC%A3%BC-%ED%95%9C%EC%98%A5%EB%A7%88%EC%9D%84">전주 한옥마을</a>, <span id="aiweek"></span></p>
+    <button type="button" id="aire" class="again" hidden>다시 불러오기</button>
   </section>
 
   <footer>

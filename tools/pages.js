@@ -49,7 +49,7 @@ function makePages({ template, conf, said, data }) {
   const bar = (s, max) => `<span class="bar">${s.all ? `<i class="drive" style="width:${((100 * s.all) / Math.max(1, max)).toFixed(1)}%"></i>` : ''}</span>`;
   const care = (s) => (s.all ? `졸음 ${dur(s.all)}` : '졸음 없음');
   const row = (a, s, max) => `
-      <li><a href="?to=${s.id}&amp;from=${s.from}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span>${bar(s, max)}<small>${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a></li>`;
+      <li><a href="?to=${s.id}&amp;from=${s.from}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span>${bar(s, max)}<small>${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a>${said.places[s.id].e ? `<p class="src">${spot(s.id, `GenRank.com ${s.name}`)}</p>` : ''}</li>`;
   const lead = (a) => {
     const { land, tops, best } = a, worst = land[land.length - 1], top = tops[0];
     if (land.length < 2) return '';
@@ -69,6 +69,8 @@ function makePages({ template, conf, said, data }) {
   `;
   const other = asks.filter((a) => a.fact && a.fact.same);
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
+  // 그 장소의 GenRank 페이지
+  const spot = (id, text) => (said.places[id] && said.places[id].e ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e)}">${esc(text)}</a>` : esc(text));
   // 가는 시간이 비슷한데 차이 나는 까닭. 오래 달린 뒤의 길이 뚜렷이 더 단조로울 때만 말한다.
   const late = (s) => Engine.dullLate(data.routes[`${s.from}-${s.id}`][0]);
   const why = ({ top, to }) => (late(top) - late(to) >= 15 ? ` ${esc(top.name)} 길은 오래 달린 뒤에도 곧게 이어져요.` : '');
@@ -97,7 +99,7 @@ function makePages({ template, conf, said, data }) {
       return `
       <li><a class="to" href="q/${a.file}.html"><h3>${esc(a.label)}</h3><p>가는 시간은 ${d ? `${d}분 차이` : '같아요'}${d ? '예요' : ''}.${why({ top: { ...top, name: short(top.name, a.label) }, to })}</p>
         <div class="bars">${[top, to].map((s) => `<b>${esc(short(s.name, a.label))}</b>${bar(s, max)}<em>${care(s)}</em>`).join('')}</div></a>
-        <p class="src">${source(a)}</p></li>`;
+        <p class="src">${source(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
     };
     return `
     <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
@@ -105,7 +107,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="pairs">${other.map(pair).join('')}
     </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
     <ul class="list">${rest.map((a) => `
-      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}</p></li>`).join('')}
+      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
     </ul>` : ''}
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${sleepy}곳은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳이고, ${drives.length}곳에 제주와 서울에서 가까운 곳은 넣지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
@@ -134,14 +136,15 @@ function makePages({ template, conf, said, data }) {
   const goal = (html, id) => html.replace(/(<button[^>]*id="tobtn"[^>]*>)[^<]*/, (_, a) => `${a}${esc(data.places[id].name)}`);
 
   // 스크립트가 돌기 전에도 AI 답 옆 링크가 그 질문으로 가게 한다
-  const link = (html, slug) => html.replace(/(<a id="(?:mate|ai)link" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`);
+  const link = (html, slug, id) => html.replace(/(<a id="(?:mate|ai)link" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`)
+    .replace(/<a id="aispot"[^>]*>[^<]*/, () => `<a id="aispot" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e || '')}">${esc(data.places[id].name)}`);
 
   const out = {};
   let home = head(template, '졸기 전에: 가는 길 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
   home = put(home, 'asks', facts());
   const start = startOf({ asks, said, data });
-  home = link(goal(say(home, start, 'seoul'), start), said.places[start].slug).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
+  home = link(goal(say(home, start, 'seoul'), start), said.places[start].slug, start).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
@@ -154,7 +157,7 @@ function makePages({ template, conf, said, data }) {
     <p class="home"><a href="../">졸기 전에</a></p>
     <h1>${esc(title).replace('가는 길', '가는&nbsp;길')}</h1>
       `);
-    h = link(put(h, 'fact', factLine(a)), a.slug);
+    h = link(put(h, 'fact', factLine(a)), a.slug, first.id);
     h = put(h, 'picks', `
   <section id="picks">
     <h2>AI가 추천한 ${esc(a.label)}, 졸음 짧은 순서로</h2>

@@ -51,6 +51,7 @@
   <section class="road" aria-labelledby="answer">
     <p id="say" aria-live="polite" aria-atomic="true">서울에서 설악산까지 2시간 41분</p>
     <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
+    <button type="button" id="retry" class="again" hidden>다시 불러오기</button>
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
       
@@ -90,7 +91,7 @@
     <p id="matesub"></p>
     <div id="matemsg" class="bars"></div>
     <button type="button" id="matebtn"></button>
-    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general"></a></p>
+    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general"></a><span id="matespots"></span></p>
   </section>
 
   </div>
@@ -101,16 +102,16 @@
     <ul class="pairs">
       <li><a class="to" href="q/autumn-mountains.html"><h3>단풍 산</h3><p>가는 시간은 4분 차이예요. 설악산 길은 오래 달린 뒤에도 곧게 이어져요.</p>
         <div class="bars"><b>설악산</b><span class="bar"><i class="drive" style="width:100.0%"></i></span><em>졸음 21분</em><b>오대산</b><span class="bar"></span><em>졸음 없음</em></div></a>
-        <p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general">GenRank.com “단풍 구경하기 좋은 산 추천해 줘”</a></p></li>
+        <p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general">GenRank.com “단풍 구경하기 좋은 산 추천해 줘”</a>, <a href="https://www.genrank.com/ko-kr/e/%EC%84%A4%EC%95%85%EC%82%B0">설악산</a>, <a href="https://www.genrank.com/ko-kr/e/%EC%98%A4%EB%8C%80%EC%82%B0">오대산</a></p></li>
     </ul>
     <h3 class="more">다른 질문</h3>
     <ul class="list">
-      <li><a href="q/snow-mountains.html"><b>눈꽃 산</b><small>태기산 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general-2">GenRank.com “겨울 눈꽃 산행하기 좋은 산 어디야?”</a></p></li>
-      <li><a href="q/beaches.html"><b>바닷가</b><small>인천 을왕리 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general">GenRank.com “국내 해수욕장 추천해 줘”</a></p></li>
-      <li><a href="q/islands.html"><b>섬</b><small>강화도 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">GenRank.com “국내 섬 여행지 추천해 줘”</a></p></li>
-      <li><a href="q/campgrounds.html"><b>국립공원 야영장</b><small>치악산 구룡 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-parks-best-general-2">GenRank.com “국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?”</a></p></li>
-      <li><a href="q/attractions.html"><b>관광 명소</b><small>단양 도담삼봉 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">GenRank.com “국내 관광 명소 추천해 줘”</a></p></li>
-      <li><a href="q/world-heritage.html"><b>세계유산</b><small>수원화성 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">GenRank.com “국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘”</a></p></li>
+      <li><a href="q/snow-mountains.html"><b>눈꽃 산</b><small>태기산 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general-2">GenRank.com “겨울 눈꽃 산행하기 좋은 산 어디야?”</a>, <a href="https://www.genrank.com/ko-kr/e/%ED%83%9C%EA%B8%B0%EC%82%B0">태기산</a></p></li>
+      <li><a href="q/beaches.html"><b>바닷가</b><small>인천 을왕리 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general">GenRank.com “국내 해수욕장 추천해 줘”</a>, <a href="https://www.genrank.com/ko-kr/e/%EC%9D%B8%EC%B2%9C-%EC%9D%84%EC%99%95%EB%A6%AC%ED%95%B4%EC%88%98%EC%9A%95%EC%9E%A5">인천 을왕리</a></p></li>
+      <li><a href="q/islands.html"><b>섬</b><small>강화도 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">GenRank.com “국내 섬 여행지 추천해 줘”</a>, <a href="https://www.genrank.com/ko-kr/e/%EA%B0%95%ED%99%94%EB%8F%84">강화도</a></p></li>
+      <li><a href="q/campgrounds.html"><b>국립공원 야영장</b><small>치악산 구룡 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-parks-best-general-2">GenRank.com “국립공원 야영장 중에 캠핑하기 좋은 곳 어디야?”</a>, <a href="https://www.genrank.com/ko-kr/e/%EA%B5%AC%EB%A3%A1%EC%95%BC%EC%98%81%EC%9E%A5-%EC%B9%98%EC%95%85%EC%82%B0">치악산 구룡</a></p></li>
+      <li><a href="q/attractions.html"><b>관광 명소</b><small>단양 도담삼봉 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">GenRank.com “국내 관광 명소 추천해 줘”</a>, <a href="https://www.genrank.com/ko-kr/e/%EB%8F%84%EB%8B%B4%EC%82%BC%EB%B4%89">단양 도담삼봉</a></p></li>
+      <li><a href="q/world-heritage.html"><b>세계유산</b><small>수원화성 가는 길이 졸음이 가장 짧아요</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">GenRank.com “국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘”</a>, <a href="https://www.genrank.com/ko-kr/e/%EC%88%98%EC%9B%90%ED%99%94%EC%84%B1">수원화성</a></p></li>
     </ul>
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 29곳은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳이고, 42곳에 제주와 서울에서 가까운 곳은 넣지 않았습니다. AI 답은 국내 여행지를 묻는 질문 7개의 42편이고, 졸음을 따로 묻지는 않았습니다. 2026년 12월 27일 주 측정</p>
   <!--/asks--></section>
@@ -118,7 +119,8 @@
   <section id="ai">
     <h3 id="aih">AI 답에는 없던 말</h3>
     <p id="aimsg"></p>
-    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general">GenRank.com</a>, <span id="aiweek"></span></p>
+    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general">GenRank.com 질문</a>, <a id="aispot" href="https://www.genrank.com/ko-kr/e/%EC%84%A4%EC%95%85%EC%82%B0">설악산</a>, <span id="aiweek"></span></p>
+    <button type="button" id="aire" class="again" hidden>다시 불러오기</button>
   </section>
 
   <footer>

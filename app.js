@@ -420,6 +420,13 @@
   const askOf = (id) => said && said.places[id] && said.places[id].slug;
   const mates = (id) => Engine.mates(said, id, askOf(id));
   const easier = (id) => (noGo() ? null : Engine.easier(said, id, askOf(id), (p) => (p === id ? route : (routesOf(p) || [])[0]), { dep: depMin(), up: upAt(), sleep }));
+  // 그 장소의 GenRank 페이지
+  function spotLink(p, a = document.createElement('a')) {
+    const e = said && said.places[p] && said.places[p].e;
+    a.textContent = data.places[p].name;
+    if (e) a.href = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(e)}`; else a.removeAttribute('href');
+    return a;
+  }
   let cameFrom = null; // 권한 곳으로 옮겨 왔을 때 원래 보던 곳
   function drawMate() {
     const id = $('to').value, box = $('mate'), name = (p) => data.places[p].name;
@@ -442,6 +449,7 @@
     $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
     $('matelink').textContent = `GenRank.com, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주`;
     $('matelink').href = `https://www.genrank.com/ko-kr/q/${m.slug}`;
+    $('matespots').replaceChildren(...[first, other].flatMap((p) => [', ', spotLink(p)]));
     $('matebtn').textContent = old ? '돌아가기' : '길 보기';
     $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); goTop('trip'); };
   }
@@ -464,14 +472,30 @@
   // 이번 주 AI 답을 센 값(data/genrank.json, tools/genrank.ps1이 만든다)
   function drawAI() {
     const id = $('to').value, s = said && said.places[id];
-    $('aisrc').hidden = !s;
+    $('aisrc').hidden = !s; $('aire').hidden = !!s;
     if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.'; return; }
     const name = data.places[id].name, w = said.words;
     $('aih').textContent = w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
     $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n}편이 ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
     $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
+    spotLink(id, $('aispot'));
     const [y, m, d] = said.week.split('-').map(Number);
     $('aiweek').textContent = `${y}년 ${m}월 ${d}일 주 측정`;
+  }
+  // AI 답만 받지 못했을 때 그것만 다시 받는다
+  async function askAgain() {
+    const busyNow = () => document.documentElement.hasAttribute('data-busy');
+    if (busyNow()) return;
+    $('aire').disabled = true;
+    $('aimsg').textContent = 'AI 답 자료를 다시 받고 있어요.';
+    let got = null;
+    try { got = await getJson('data/genrank.json', 8000, ''); } catch (e) { /* 아래에서 다시 알린다 */ }
+    $('aire').disabled = false;
+    if (!got || busyNow()) { drawAI(); return; }
+    said = got;
+    const to = $('to').value;
+    fillTo();
+    if ($('to').value === to) render(); else choose(false);
   }
   const routesOf = (p) => ($('from').value === 'here' ? here && here.routes[p] : data.routes[`${$('from').value}-${p}`]);
   const current = () => routesOf($('to').value) || [];
@@ -662,18 +686,22 @@
   async function start() {
     const now = new Date();
     $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    try {
-      const r = await fetch(ROOT + 'data/routes.json');
-      if (!r.ok) throw new Error(r.status);
-      data = await r.json();
-    } catch (e) {
+    // 늦으면 늦다고 말하고, 받지 못하면 그 자리에서 다시 받게 한다
+    const fell = (on) => { $('retry').hidden = !on; $('trip').inert = on; document.documentElement.toggleAttribute('data-fail', on); }; // 받지 못하면 빈 칸들은 숨긴다
+    fell(false);
+    $('answer').textContent = '길을 살펴보고 있어요';
+    const slow = setTimeout(() => { $('say').textContent = '연결이 느려요. 길 자료를 계속 받고 있어요.'; }, 4000);
+    try { data = await getJson('data/routes.json', 30000, '인터넷을 확인하고 다시 불러와 주세요.'); } catch (e) {
+      clearTimeout(slow);
       $('answer').textContent = '길 자료를 불러오지 못했어요';
-      $('say').textContent = '인터넷을 확인하고 새로고침해 주세요.';
-      $('trip').inert = true;
-      document.documentElement.toggleAttribute('data-fail', true); // 빈 칸들은 숨긴다
+      $('say').textContent = e.say;
+      fell(true);
+      $('retry').onclick = start;
       return;
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
+    clearTimeout(slow);
+    $('aire').onclick = askAgain;
     const old = kept();
     if (old) { lastFrom = old.from; sleep = old.sleep; }
     $('sleep').replaceChildren(...Array.from({ length: FULL + 1 }, (_, h) => new Option(`${h}시간${h === FULL ? ' 이상' : ''}`, h, h === sleep, h === sleep)));

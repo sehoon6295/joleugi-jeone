@@ -50,6 +50,7 @@
   <section class="road" aria-labelledby="answer">
     <p id="say" aria-live="polite" aria-atomic="true">서울에서 군산 선유도까지 3시간 12분</p>
     <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
+    <button type="button" id="retry" class="again" hidden>다시 불러오기</button>
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
       
@@ -89,7 +90,7 @@
     <p id="matesub"></p>
     <div id="matemsg" class="bars"></div>
     <button type="button" id="matebtn"></button>
-    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-islands-best-general"></a></p>
+    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-islands-best-general"></a><span id="matespots"></span></p>
   </section>
 
   </div>
@@ -98,8 +99,8 @@
     <h2>AI가 추천한 섬, 졸음 짧은 순서로</h2>
     <p>서울에서는 강화도까지 가는 길이 졸음이 가장 짧습니다. 군산 선유도는 졸리기 쉬운 시간이 59분으로 가장 깁니다.</p>
     <ul class="list">
-      <li><a href="?to=ganghwado&amp;from=seoul" data-to="ganghwado" data-from="seoul"><b>강화도</b><span class="care">졸음 없음</span><span class="bar"></span><small>52분, AI 답 6편 중 2편 추천</small></a></li>
-      <li><a href="?to=seonyudo&amp;from=seoul" data-to="seonyudo" data-from="seoul"><b>군산 선유도</b><span class="care">졸음 59분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>3시간 12분, AI 답 6편 중 2편 추천</small></a></li>
+      <li><a href="?to=ganghwado&amp;from=seoul" data-to="ganghwado" data-from="seoul"><b>강화도</b><span class="care">졸음 없음</span><span class="bar"></span><small>52분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EA%B0%95%ED%99%94%EB%8F%84">GenRank.com 강화도</a></p></li>
+      <li><a href="?to=seonyudo&amp;from=seoul" data-to="seonyudo" data-from="seoul"><b>군산 선유도</b><span class="care">졸음 59분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>3시간 12분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%84%A0%EC%9C%A0%EB%8F%84">GenRank.com 군산 선유도</a></p></li>
     </ul>
     <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">GenRank.com “국내 섬 여행지 추천해 줘”</a>, 2026년 12월 27일 주 측정</p>
   </section>
@@ -119,7 +120,8 @@
   <section id="ai">
     <h3 id="aih">AI 답에는 없던 말</h3>
     <p id="aimsg"></p>
-    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">GenRank.com</a>, <span id="aiweek"></span></p>
+    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">GenRank.com 질문</a>, <a id="aispot" href="https://www.genrank.com/ko-kr/e/%EC%84%A0%EC%9C%A0%EB%8F%84">군산 선유도</a>, <span id="aiweek"></span></p>
+    <button type="button" id="aire" class="again" hidden>다시 불러오기</button>
   </section>
 
   <footer>

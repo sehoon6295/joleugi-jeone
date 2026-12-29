@@ -50,6 +50,7 @@
   <section class="road" aria-labelledby="answer">
     <p id="say" aria-live="polite" aria-atomic="true">서울에서 경주 대릉원까지 4시간 10분</p>
     <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
+    <button type="button" id="retry" class="again" hidden>다시 불러오기</button>
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
       
@@ -89,7 +90,7 @@
     <p id="matesub"></p>
     <div id="matemsg" class="bars"></div>
     <button type="button" id="matebtn"></button>
-    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general"></a></p>
+    <p class="src"><span id="matewhy"></span><a id="matelink" href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general"></a><span id="matespots"></span></p>
   </section>
 
   </div>
@@ -98,9 +99,9 @@
     <h2>AI가 추천한 세계유산, 졸음 짧은 순서로</h2>
     <p>서울에서는 수원화성까지 가는 길이 졸음이 가장 짧습니다. 울산 반구천 암각화는 졸리기 쉬운 시간이 1시간 56분으로 가장 깁니다. 창덕궁과 종묘는 서울에서 가까워 뺐습니다.</p>
     <ul class="list">
-      <li><a href="?to=hwaseong&amp;from=seoul" data-to="hwaseong" data-from="seoul"><b>수원화성</b><span class="care">졸음 없음</span><span class="bar"></span><small>37분, AI 답 6편 중 5편 추천</small></a></li>
-      <li><a href="?to=gyeongju&amp;from=seoul" data-to="gyeongju" data-from="seoul"><b>경주 대릉원</b><span class="care">졸음 1시간 36분</span><span class="bar"><i class="drive" style="width:82.8%"></i></span><small>4시간 10분, AI 답 6편 중 5편 추천</small></a></li>
-      <li><a href="?to=bangucheon&amp;from=seoul" data-to="bangucheon" data-from="seoul"><b>울산 반구천 암각화</b><span class="care">졸음 1시간 56분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>4시간 30분, AI 답 6편 중 2편 추천</small></a></li>
+      <li><a href="?to=hwaseong&amp;from=seoul" data-to="hwaseong" data-from="seoul"><b>수원화성</b><span class="care">졸음 없음</span><span class="bar"></span><small>37분, AI 답 6편 중 5편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EC%88%98%EC%9B%90%ED%99%94%EC%84%B1">GenRank.com 수원화성</a></p></li>
+      <li><a href="?to=gyeongju&amp;from=seoul" data-to="gyeongju" data-from="seoul"><b>경주 대릉원</b><span class="care">졸음 1시간 36분</span><span class="bar"><i class="drive" style="width:82.8%"></i></span><small>4시간 10분, AI 답 6편 중 5편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%8C%80%EB%A6%89%EC%9B%90">GenRank.com 경주 대릉원</a></p></li>
+      <li><a href="?to=bangucheon&amp;from=seoul" data-to="bangucheon" data-from="seoul"><b>울산 반구천 암각화</b><span class="care">졸음 1시간 56분</span><span class="bar"><i class="drive" style="width:100.0%"></i></span><small>4시간 30분, AI 답 6편 중 2편 추천</small></a><p class="src"><a href="https://www.genrank.com/ko-kr/e/%EB%B0%98%EA%B5%AC%EC%B2%9C%EC%9D%98-%EC%95%94%EA%B0%81%ED%99%94">GenRank.com 울산 반구천 암각화</a></p></li>
     </ul>
     <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 <a href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">GenRank.com “국내 유네스코 세계유산 중에 가볼 만한 곳 추천해 줘”</a>, 2026년 12월 27일 주 측정</p>
   </section>
@@ -120,7 +121,8 @@
   <section id="ai">
     <h3 id="aih">AI 답에는 없던 말</h3>
     <p id="aimsg"></p>
-    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">GenRank.com</a>, <span id="aiweek"></span></p>
+    <p class="src" id="aisrc">출처: <a id="ailink" href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">GenRank.com 질문</a>, <a id="aispot" href="https://www.genrank.com/ko-kr/e/%EB%8C%80%EB%A6%89%EC%9B%90">경주 대릉원</a>, <span id="aiweek"></span></p>
+    <button type="button" id="aire" class="again" hidden>다시 불러오기</button>
   </section>
 
   <footer>
