@@ -112,7 +112,7 @@ function makePages({ template, conf, said, data }) {
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(desc)}">`)
     .replace(/<!--share-->[\s\S]*?<!--\/share-->/, () => `<!--share-->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="꾸벅꿀렁">
+<meta property="og:site_name" content="졸기 전에">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(pic(path, name))}">
@@ -132,7 +132,7 @@ function makePages({ template, conf, said, data }) {
   const link = (html, slug) => html.replace(/(<a id="(?:mate|ai)link" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`);
 
   const out = {};
-  let home = head(template, '꾸벅꿀렁: 가는 길 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
+  let home = head(template, '졸기 전에: 가는 길 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
   home = put(home, 'fact', factLine(homeOf(asks), true));
   home = put(home, 'asks', facts());
   const start = startOf({ asks, said, data });
@@ -142,11 +142,11 @@ function makePages({ template, conf, said, data }) {
   for (const a of asks) {
     const title = `${a.label} 가는 길, 어디가 편할까`, { land } = a;
     const first = a.fact ? a.fact.top : [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 맨 위에서 말한 곳. 없으면 가장 많이 추천된 곳
-    let h = head(template, `${title} | 꾸벅꿀렁`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
+    let h = head(template, `${title} | 졸기 전에`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
     h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${first.id}">`)
       .replace('href="style.css"', 'href="../style.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
     h = put(h, 'top', `
-    <p class="home"><a href="../">꾸벅꿀렁</a></p>
+    <p class="home"><a href="../">졸기 전에</a></p>
     <h1>${esc(title).replace('가는 길', '가는&nbsp;길')}</h1>
       `);
     h = link(put(h, 'fact', factLine(a)), a.slug);

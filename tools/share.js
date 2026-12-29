@@ -8,7 +8,7 @@ function shareCards({ conf, said, data }) {
   const asks = asksOf({ conf, said, data });
   const all = asks.flatMap((a) => a.spots).filter((s) => s.from === 'seoul');
  return [
-    { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: [...all].sort((p, q) => q.all - p.all)[0] },
+    { file: 'home', lines: ['눈 붙이고', '갈래요?'], spot: [...all].sort((p, q) => q.all - p.all)[0] },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '어디가 편할까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, from: data.origins[c.spot.from], route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
@@ -74,7 +74,7 @@ function drawShare(card, week) {
 
   // 제목
   g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  g.font = `800 38px ${FONT}`; g.fillText('꾸벅꿀렁', 60, 76);
+  g.font = `800 38px ${FONT}`; g.fillText('졸기 전에', 60, 76);
   let size = 88;
   g.letterSpacing = '-3px';
   do g.font = `800 ${size}px ${FONT}`; while (Math.max(...card.lines.map((t) => g.measureText(t).width)) > SHARE_W - 120 && (size -= 2) > 50);
@@ -103,7 +103,7 @@ async function shares() {
   const [conf, said, data] = await Promise.all([get('places.json'), get('../data/genrank.json'), get('../data/routes.json')]);
   const cards = shareCards({ conf, said, data });
   // 글꼴은 쓰는 글자만큼 나눠 받는다. 못 받으면 다른 글꼴로 그리지 말고 멈춘다.
-  const text = '꾸벅꿀렁졸음오전출발기준추천지출처GenRank.com,0123456789월일주에서까지 ' + cards.map((c) => c.lines.join('') + c.from + c.spot.name).join('');
+  const text = '졸기 전에졸음오전출발기준추천지출처GenRank.com,0123456789월일주에서까지 ' + cards.map((c) => c.lines.join('') + c.from + c.spot.name).join('');
   for (const w of [500, 700, 800]) if (!(await document.fonts.load(`${w} 40px ${FONT}`, text)).length) throw new Error('font not loaded');
   return cards.map((c) => ({ file: c.file, src: drawShare(c, said.week) }));
 }
