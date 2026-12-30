@@ -117,7 +117,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="pairs">${other.map(pair).join('')}
     </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
     <ul class="list">${rest.map((a) => `
-      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `가장 덜 졸린 목적지는 ${esc(josa(short(a.best.name, a.label), '이에요', '예요'))}` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
+      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `졸음 구간이 가장 짧은 목적지는 ${esc(josa(short(a.best.name, a.label), '이에요', '예요'))}` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
     </ul>` : ''}
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
