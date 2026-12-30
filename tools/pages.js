@@ -73,7 +73,7 @@ function makePages({ template, conf, said, data }) {
   const askList = (now) => `
     <h2>다른 여행지</h2>
     <ul class="list">${asks.filter((a) => a !== now).map((a) => `
-      <li><a href="${a.file}.html"><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></a></li>`).join('')}
+      <li><a href="${a.file}.html" data-ask="${a.slug}"><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></a></li>`).join('')}
     </ul>
   `;
   const other = asks.filter((a) => a.fact && a.fact.same);
@@ -147,7 +147,7 @@ function makePages({ template, conf, said, data }) {
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
-  const DRAWN = 2; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
+  const DRAWN = 3; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
   const pic = (path, name) => `${conf.site ? site : path.includes('/') ? '../' : ''}og/${name}.png?v=${said.week}-${DRAWN}`;
   const head = (html, title, desc, path, name) => html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
@@ -160,7 +160,7 @@ function makePages({ template, conf, said, data }) {
 <meta property="og:image" content="${esc(pic(path, name))}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(title.split(' | ')[0])}. 서울에서 가는 길의 졸음 선">
+<meta property="og:image:alt" content="${esc(title.split(' | ')[0])}. 자동차가 달리는 길 위의 졸음 선 예시">
 <meta name="twitter:card" content="summary_large_image">${conf.site ? `
 <link rel="canonical" href="${esc(site + path)}">
 <meta property="og:url" content="${esc(site + path)}">` : ''}

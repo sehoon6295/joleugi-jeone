@@ -10,13 +10,13 @@ function shareCards({ conf, said, data, first }) {
  return [
     { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: all.find((s) => s.id === first) || [...all].sort((p, q) => q.all - p.all)[0] },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '얼마나 졸릴까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
-  ].map((c) => ({ ...c, from: data.origins[c.spot.from], route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
+  ].map((c) => ({ ...c, route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
 
 function drawShare(card, week) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
   cv.width = SHARE_W; cv.height = SHARE_H;
-  const { route: r, spot } = card, { drowsyCut, long } = Engine;
+  const { route: r } = card, { drowsyCut, long } = Engine;
   const BASE = 500, TOP = 300, L = 0, last = Math.max(1, r.min - 1);
   const X = (m) => L + (m / last) * (SHARE_W - 2 * L), Y = (v) => BASE - v * (BASE - TOP);
   // 앱의 그래프처럼, 조심할 기준이 가운데 높이에 오게 맞추고 앞뒤 몇 분을 섞어 매끈하게 한다
@@ -81,12 +81,12 @@ function drawShare(card, week) {
   card.lines.forEach((t, i) => g.fillText(t, 57, 184 + i * size * 1.16));
   g.letterSpacing = '0px';
 
-  // 아래 줄: 어느 길인지와 출처
+  // 아래 줄: 하는 일과 출처. 고른 목적지와 다를 수 있어 어느 길을 그렸는지는 적지 않고 예시라고만 한다
   const [, mo, d] = week.split('-').map(Number);
   g.font = `700 30px ${FONT}`; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
-  g.fillText(`${card.from}에서 ${spot.name}까지`, 60, 602);
+  g.fillText('출발 전에 미리 보기', 60, 602);
   g.font = `500 22px ${FONT}`; g.fillStyle = '#c3ccc5'; g.textAlign = 'right';
-  g.fillText(`오전 10시 출발 기준. 추천지 출처 GenRank.com, ${mo}월 ${d}일 주`, SHARE_W - 60, 601);
+  g.fillText(`졸음 선은 예시입니다. 추천지 출처 GenRank.com, ${mo}월 ${d}일 주`, SHARE_W - 60, 601);
 
   g.save(); g.translate(150, BASE + 52); g.scale(2.7, 2.7); g.lineWidth = 2; g.strokeStyle = INK;
   g.fillStyle = '#fff'; let p = new Path2D('M-14 -15L-9 -25Q-8 -27 -5.5 -27H5Q7.5 -27 9 -25L15 -15Z'); g.fill(p); g.stroke(p);
@@ -106,7 +106,7 @@ async function shares() {
   const first = (await page.text()).match(/data-to="([a-z]+)"/)[1];
   const cards = shareCards({ conf, said, data, first });
   // 글꼴은 쓰는 글자만큼 나눠 받는다. 못 받으면 다른 글꼴로 그리지 말고 멈춘다.
-  const text = '졸기 전에졸음오전출발기준추천지출처GenRank.com,0123456789월일주에서까지 ' + cards.map((c) => c.lines.join('') + c.from + c.spot.name).join('');
+  const text = '졸기 전에졸음선은예시입니다.출발미리보기추천지출처GenRank.com,0123456789월일주 ' + cards.map((c) => c.lines.join('')).join('');
   for (const w of [500, 700, 800]) if (!(await document.fonts.load(`${w} 40px ${FONT}`, text)).length) throw new Error('font not loaded');
   return cards.map((c) => ({ file: c.file, src: drawShare(c, said.week) }));
 }

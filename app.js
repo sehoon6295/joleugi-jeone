@@ -805,7 +805,38 @@
     $('pos').max = route.min - 1; cur = 0; halt();
     render();
     if (!home && $('from').value !== 'here') askBack();
+    if (used) setLink();
   }
+
+  // ---- 공유할 주소: 고른 출발지와 목적지를 주소에 적어, 받은 사람도 같은 길을 보게 한다 ----
+  // 질문 페이지에서 다른 질문의 목적지를 고르면 주소와 글을 그 질문 페이지로 바꾼다. 공유 그림은 주소마다 정해져 있기 때문이다.
+  let used = false, shown = location.pathname;
+  function setLink() {
+    if (!route) return;
+    const from = $('from').value, to = $('to').value, ai = said && said.places[to];
+    const other = $('picks') && !$('picks').querySelector(`a[data-to="${to}"]`) && ai && document.querySelector(`#asks a[data-ask="${ai.slug}"]`);
+    const url = new URL(other ? other.href : shown, location.href);
+    url.search = new URLSearchParams({ to, ...(from !== 'here' && { from }), ...(home && { back: 1 }) }); // 내 위치는 적지 않는다
+    history.replaceState({ own: true }, '', url);
+    const link = document.querySelector('link[rel="canonical"]'); // 휴대폰의 공유 단추는 이 주소를 보낸다
+    if (link) link.href = url.href;
+    if (other) turnTo(url.pathname);
+  }
+  async function turnTo(path) {
+    try {
+      const r = await fetch(path);
+      if (!r.ok || location.pathname !== path) return;
+      const page = new DOMParser().parseFromString(await r.text(), 'text/html');
+      if (location.pathname !== path) return;
+      const parts = ['header', '#fact', '#fact + .src', '#picks', '#asks'].map((q) => [document.querySelector(q), page.querySelector(q)]);
+      for (const [a, b] of parts) a.replaceWith(document.adoptNode(b));
+      document.title = page.title;
+      shown = path;
+    } catch (e) { /* 못 받으면 글은 그대로 두고 주소만 바뀐다 */ }
+  }
+  // 열기만 했을 때는 주소를 건드리지 않는다
+  for (const k of ['pointerdown', 'click', 'change']) addEventListener(k, () => { if (!used) { used = true; setLink(); } }, { capture: true, once: true });
+
   // 질문 페이지에 적힌 곳이나 주소에 붙은 곳(?to=)을 연다. 못 찾으면 그대로 둔다.
   function open(to, from) {
     const start = [from, $('from').value, ...Object.keys(data.origins)].find((f) => f && data.routes[`${f}-${to}`]);
@@ -914,18 +945,17 @@
     const ask = new URLSearchParams(location.search);
     // 질문 페이지(#picks)는 그 질문의 여행지를, 첫 화면은 지난번에 고른 여행지를 연다
     open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
-    document.querySelectorAll('#picks a[data-to], #fresh a[data-to]').forEach((a) => {
-      a.onclick = (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-        e.preventDefault();
-        cameFrom = null;
-        goAway(); // 목록은 가는 길로 계산한 것이다
-        if (!open(a.dataset.to, a.dataset.from)) return;
-        if (!ownTime) $('dep').value = '10:00'; // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
-        choose(false);
-        goTop('trip');
-        $('tobtn').focus({ preventScroll: true });
-      };
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('#picks a[data-to], #fresh a[data-to]');
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      cameFrom = null;
+      goAway(); // 목록은 가는 길로 계산한 것이다
+      if (!open(a.dataset.to, a.dataset.from)) return;
+      if (!ownTime) $('dep').value = '10:00'; // 목록은 오전 10시 출발로 계산한 값이다. 시각을 고르지 않았으면 같은 조건으로 보여 준다
+      choose(false);
+      goTop('trip');
+      $('tobtn').focus({ preventScroll: true });
     });
     $('from').onchange = () => { cameFrom = null; choose(true); };
     $('to').onchange = () => { cameFrom = null; choose(false); };
@@ -985,7 +1015,7 @@
     // 캘린더 알림(?back=1)으로 열었거나, 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다
     const from = $('from').value, to = $('to').value, rung = ask.get('back') === '1' && ask.get('to') === to;
     const gone = trip && trip.day === now.toDateString() && from === trip.from && to === trip.to;
-    if (rung || (gone && depMin() >= trip.arrive && !ask.get('to') && !$('picks'))) {
+    if (rung || (gone && depMin() >= trip.arrive && (!ask.get('to') || history.state) && !$('picks'))) {
       askBack().then(() => {
         if (home || !backOf(to) || $('to').value !== to || $('from').value !== from) return;
         if (gone) { wake = (trip.wake + 1440) % 1440; wakeDay = trip.wake < 0 ? -1 : null; }
