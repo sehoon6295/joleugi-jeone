@@ -171,7 +171,6 @@
   // 지금 보는 위치에 자동차와 두 선의 점을 옮기고, 그곳의 상태를 말한다
   function moveCar() {
     cur = Math.max(0, Math.min(route.min - 1, cur));
-    lead();
     const { l, h } = view, m = Math.round(cur), x = X(cur).toFixed(1);
     if (cur > 0 && !touched) { touched = true; $('hint')?.remove(); }
     const between = (a) => { const i = Math.floor(cur), j = Math.min(a.length - 1, i + 1); return a[i] + (a[j] - a[i]) * (cur - i); };
@@ -258,17 +257,6 @@
     $('v-end').setAttribute('aria-pressed', now === 'end');
     $('v-ride').setAttribute('aria-pressed', now === 'ride');
     $('v-map').setAttribute('aria-pressed', now === 'map');
-    lead();
-  }
-  // 휴대폰과 태블릿: 달리거나 지도를 보는 동안에는 제목을 치우고 길을 화면 위에 붙인다(layout.css의 data-ride). 자동차가 처음 자리에 있을 때 맨 위까지 올리면 제목이 다시 나온다.
-  const root = document.documentElement, narrow = matchMedia('(max-width: 999px)');
-  function lead() { const on = !!run || cur > 0 || nap >= 0 || wreck >= 0 || seen !== 'ride'; if (on || scrollY < 20) root.toggleAttribute('data-ride', on); }
-  // 그래프를 길 바로 아래로 데려온다
-  function pair() {
-    if (!narrow.matches || !stage) { goTop('stage'); return; }
-    root.toggleAttribute('data-ride', true);
-    const g = $('graph').getBoundingClientRect(), low = $('stage').offsetHeight;
-    if (g.top < low - 8 || g.bottom > innerHeight - $('go').offsetHeight) scrollTo({ top: scrollY + g.top - low, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function halt() { cancelAnimationFrame(run); run = 0; nap = wreck = -1; doom = null; $('crash').hidden = true; $('stage').classList.remove('crashed'); $('play').textContent = cur >= route.min - 1 ? '다시 주행' : '주행 시작'; }
   const back = () => { if (seen === 'end') look('ride'); }; // 자동차를 움직이면 길로 돌아온다
@@ -351,7 +339,7 @@
     else { if (stops.size) aside = { auto, at: [...stops] }; auto = false; stops.clear(); }
     render();
     cur = rest ? Math.max(0, Math.round(Math.min(...stops) - 100 / pace())) : runup();
-    pair();
+    goTop('stage');
     if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
     else { cur = rest ? Math.min(...stops) : view.h.drive[0].a; moveCar(); }
   }
@@ -808,8 +796,8 @@
 
   // 바뀐 결과가 화면 밖에 있으면 그쪽으로 옮긴다
   function goTop(id) {
-    const y = $(id).getBoundingClientRect().top, low = narrow.matches && root.hasAttribute('data-ride') ? $('stage').offsetHeight : 0; // 화면 위에 붙은 길에 가린 높이
-    if (y < low || y > innerHeight * 0.6) $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const y = $(id).getBoundingClientRect().top;
+    if (y < 0 || y > innerHeight * 0.6) $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   // ---- 여행지 고르기 창: AI에게 물은 질문별로 묶고, 지금 고른 시각과 수면 시간으로 계산해 졸음 짧은 목적지부터 ----
@@ -923,8 +911,7 @@
     $('more').onclick = () => { showAll = !showAll; render(); };
     $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
     $('pos').oninput = () => { if (!run) caught = false; seek(+$('pos').value); if (caught) $('pos').value = Math.round(cur); };
-    $('play').onclick = () => { if (!run) pair(); play(); };
-    addEventListener('scroll', lead, { passive: true });
+    $('play').onclick = play;
     $('withnap').onclick = () => compare(true);
     $('nonap').onclick = () => compare(false);
     $('crashbtn').onclick = () => compare(true);
