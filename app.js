@@ -100,7 +100,9 @@
     return out.sort((x, y) => x[0] - y[0]);
   }
   const lineFiles = {}, spotFiles = {};
-  const L = 30, TOP = 30, BASE = 176, ROAD = 232, STOP = 256, H = 292;
+  const narrow = matchMedia('(max-width: 999px)'); // 한 칸으로 놓는 폭. layout.css 와 같다
+  const L = 30, TOP = 30;
+  let BASE, ROAD, STOP, H;
   let touched = false; // 자동차를 한 번이라도 움직였는지. 그 전에는 끌 수 있다고 알려 준다
   let W = 720, view = null;
   const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
@@ -119,6 +121,8 @@
   const path = (line, a = 0, b = line.length) => line.slice(a, b).map((v, i) => `${i ? 'L' : 'M'}${X(a + i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   function drawScene(l, h) {
     W = Math.max(280, $('scene').clientWidth);
+    // 휴대폰에서는 장면, 그래프, 쉼터 카드가 한 화면에 들어오게 그래프를 조금 낮춘다
+    [BASE, ROAD, STOP, H] = [176, 232, 256, 292].map((y) => y - (narrow.matches ? 26 : 0));
     bays = pickBays();
     const bare = drowsyLine(route, new Set()), top = Math.max(1, ...bare); // 눈 붙이지 않은 선이 늘 더 높다
     view = { l, h, drive: soft(l.drive, drowsyCut, top) };
@@ -378,7 +382,13 @@
    put('sumend', clock(route.min), n ? `멈춤 ${dur(n * REST)} 포함` : '멈춤 없음');
   }
  // 졸음: 수면 시간과 출발 시각에 맞춰 졸리기 전에 눈 붙일 곳을 고른다. 눈을 붙여도 풀 수 없을 때는 고르지 않는다.
-  const planned = (picked = []) => (noGo() ? [] : Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, picked));
+  // 한 번 그릴 때 여러 번 묻는다. 같은 길과 시각이면 앞서 구한 것을 쓴다.
+  let plans = { route: null, at: {} };
+  const planned = (picked = []) => {
+    if (noGo()) return [];
+    if (plans.route !== route) plans = { route, at: {} };
+    return (plans.at[[depMin(), upAt(), sleep, ...picked].join()] ??= Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, picked));
+  };
   // 추천한 곳에 모두 들러도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
@@ -393,11 +403,13 @@
     : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
     : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
     : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
+  let centred = null; // 마지막으로 가운데에 놓은, 알아서 담은 곳
   function drawRests(h) {
     const best = planned(), nap = auto ? best : planned([...stops]), good = new Set(nap), box = $('rests');
-    const list = route.rests.filter(([m]) => showAll || good.has(m) || stops.has(m));
-    const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
-   $('resth').textContent = auto && stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙이기 좋은 곳';
+    const list = route.rests.filter(([m]) => narrow.matches || showAll || good.has(m) || stops.has(m)); // 휴대폰에서는 옆으로 넘기는 카드라 모두 늘어놓는다
+    const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null, was = box.scrollLeft;
+    const who = { dep: depMin(), up: upAt(), sleep }, tell = !noGo() && strain(route) > 0;
+    $('resth').textContent = stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙일 곳';
     $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
       : !route.rests.length ? noStop()
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 잠깐 덜할 뿐이에요.'
@@ -406,19 +418,20 @@
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
       : noStop();
-   box.innerHTML = '';
+    box.innerHTML = '';
     for (const [m, name] of list) {
       const li = document.createElement('li'), b = document.createElement('button'), on = stops.has(m);
       b.type = 'button'; b.dataset.stop = m; b.setAttribute('aria-pressed', on);
       b.innerHTML = '<span class="t"></span><span class="n"><b></b><small></small></span><span class="s"></span>';
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
-      const why = [];
-      // 직접 담은 곳을 빼도 졸릴 시간이 그대로면 알린다. 졸린 구간에서는 시간이 그대로라도 한동안 덜 졸리므로 그렇게 적는다.
-      const rest = on && !auto && !noGo() && strain(route) ? drowsyLine(route, new Set([...stops].filter((s) => s !== m))) : null;
-      if (rest && total(long(rest, drowsyCut, 5)) <= total(h.drive)) why.push(rest.slice(m, m + 60).some((v) => v >= drowsyCut) ? '졸릴 시간은 그대로지만 잠깐 덜 졸려요' : '빼도 졸릴 시간은 그대로예요');
-      if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 눈 붙이기 좋아요' : '졸릴 때라 눈 붙이고 가야 해요');
-     b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
+      if (!on && good.has(m)) b.querySelector('b').insertAdjacentHTML('afterbegin', '<em>추천</em> ');
+      // 담기 전에 견줄 수 있게, 그 한 곳에서만 눈 붙일 때 남는 졸음을 적는다
+      const n = tell ? Engine.score(route, who, [m]) : 0, small = b.querySelector('small');
+      // 직접 담은 곳을 빼도 졸린 시간이 그대로면 그렇게 알린다
+      const idle = tell && on && !auto && Engine.score(route, who, [...stops].filter((s) => s !== m)) <= total(h.drive);
+      small.textContent = !tell ? `출발 ${dur(m)} 뒤` : idle ? '빼도 졸린 시간은 ' : '여기만 들르면 ';
+      if (tell) { const i = document.createElement('i'); i.textContent = idle ? '그대로예요' : n ? `졸음 ${dur(n)}` : '졸음 없음'; small.append(i); }
       b.querySelector('.s').textContent = on ? '빼기' : '담기';
       b.onclick = () => {
         // 달리는 중이고 아직 멀었으면 그대로 달려서 들른다. 아니면 그곳을 바로 보여 준다.
@@ -430,6 +443,11 @@
       };
       li.append(b); box.append(li);
     }
+    // 카드를 넘겨 둔 자리는 그대로 둔다. 알아서 담은 곳이 바뀌었을 때만 그 카드를 가운데로 옮긴다.
+    const key = auto ? [route.min, route.km, ...stops].join() : centred;
+    const first = key !== centred && box.querySelector('[aria-pressed="true"]');
+    box.scrollLeft = first ? first.parentElement.offsetLeft - (box.clientWidth - first.parentElement.offsetWidth) / 2 : key !== centred ? 0 : was;
+    centred = key;
     if (focus) { const f = box.querySelector(`[data-stop="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
     const more = $('more');
     more.hidden = !showAll && route.rests.length <= list.length;
@@ -908,6 +926,7 @@
    $('tobtn').onclick = openPick;
     $('pickx').onclick = () => $('pick').close();
     $('pick').onclick = (e) => { if (e.target === $('pick')) $('pick').close(); }; // 창 바깥을 누르면 닫는다
+    narrow.onchange = render;
     $('more').onclick = () => { showAll = !showAll; render(); };
     $('auto').onclick = () => { halt(); auto = !auto; stops.clear(); render(); };
     $('pos').oninput = () => { if (!run) caught = false; seek(+$('pos').value); if (caught) $('pos').value = Math.round(cur); };

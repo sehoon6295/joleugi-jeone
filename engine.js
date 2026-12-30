@@ -168,6 +168,19 @@
     const h = clockOf(min), long = (1 - nightly(h)) * (worn(up) / WINDING) * drowsyCut; // 새벽에는 오래 깨어 있은 몫이 식에 이미 들어 있다
     return Math.max(dayPart(min, up) + long, (h < 18 ? 1 : h < 20 ? (20 - h) / 2 : 0) * NIGHT(h, up / 60));
   }
+  // 길의 곧은 정도를 앞뒤 6분과 섞어 고르게 한 값. 추천할 때 같은 길을 여러 번 계산하므로 남겨 둔다
+  const smoothed = new WeakMap();
+  function smooth(mono) {
+    if (!smoothed.has(mono)) smoothed.set(mono, mono.map((_, i) => { const near = mono.slice(Math.max(0, i - 6), i + 7); return near.reduce((x, y) => x + y, 0) / near.length; }));
+    return smoothed.get(mono);
+  }
+  // 떠나서 t분 뒤의 시간대 몫. 같은 이유로 마지막에 쓴 출발 시각과 일어난 시각의 것을 남겨 둔다
+  let kept = { key: '', line: [] };
+  function awakeLine(dep, up) {
+    const key = `${dep},${up}`;
+    if (kept.key !== key) kept = { key, line: [] };
+    return kept.line;
+  }
   // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 눈 붙일 곳
   // 멈추면 20분 늦게 달리므로 밤에는 시간대 몫이 오른다. 일찍 멈춰 덜어 낼 운전 시간이 적으면 오른 몫이 더 커서, 눈을 붙였는데 더 졸리다고 나왔다.
   // 눈 붙이면 한 시간쯤 졸음이 준다는 실험과 맞지 않으므로, 담은 곳 가운데 k곳에만 들렀을 때를 모두 보고 가장 낮은 값을 쓴다. 그래서 담을수록 졸음이 늘지는 않는다.
@@ -176,12 +189,12 @@
   function drowsy(r, { dep, up, sleep, at = new Set() }) {
     let last = 0, naps = 0; // 마지막으로 눈 붙인 곳(분)과 지금까지 지난 곳 수
     const short = (debt(sleep) / WINDING) * drowsyCut; // 모자란 잠의 몫
-    return r.mono.map((_, i) => {
-      const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
+    const days = awakeLine(dep, up);
+    return smooth(r.mono).map((m, i) => {
       if (at.has(i)) { last = i; naps++; }
       return Math.min(...Array.from({ length: naps + 1 }, (_, k) => {
         const s = k ? Math.min(last, LEFT) + i - last : i; // 쌓인 운전 시간(분)
-        const day = awakePart(dep + i + k * REST, up + i + k * REST);
+        const t = i + k * REST, day = (days[t] ??= awakePart(dep + t, up + t));
         const dull = (m / 100) * Math.min(1, (s / STRAIGHT) * drowsyCut);
         // 굽은 길이라도 멈추지 않고 3시간을 넘기면 졸리기 쉬운 것으로 본다
         const tired = Math.min(drowsyCut * 1.2, (s / WINDING) * drowsyCut);
@@ -204,32 +217,34 @@
   // 눈 붙이지 않고 갈 때 졸리기 쉬운 시간(분)
   const strain = (r, who) => total(long(drowsy(r, { ...who, at: undefined }), drowsyCut, 5));
 
-  // 졸리기 전에 눈 붙일 곳. 졸리기 쉬운 구간마다 그 앞의 마지막 눈 붙일 곳을 고르고, 없으면 구간 안의 첫 눈 붙일 곳을 고른다.
-  // 눈 붙일 곳끼리는 60분 이상 떼고, 눈 붙이고 나서 덜 졸릴 구간이 5분도 안 남으면 고르지 않는다. 카카오맵에 담을 수 있는 5곳까지.
-  // 도착까지 30분이 안 남은 곳도 고르지 않는다. 20분을 멈춰 그보다 적은 졸음을 줄이는 일이 많다. 60분, 5분, 30분은 앱이 정했다.
-  const GAP = 60, VIA = 5, TAIL = 30;
+  // 눈 붙일 곳 고르기. 한 곳씩 늘려 가며, 들렀을 때 남는 졸린 시간이 가장 짧은 곳을 고른다.
+  // 고르는 순서에 따라 덜 좋은 데서 멈출 수 있어, 졸리기 바로 전 곳을 차례로 고른 것과 견주고, 고른 곳을 하나씩 다른 곳으로 바꿔도 본다.
+  // 남는 시간이 같으면 도착까지 한 시간이 안 남은 곳은 뒤로 미루고(눈 붙인 효과가 한 시간쯤 가므로 다 쓰지 못한다), 졸리기 시작하기 바로 전 곳을 고른다.
+  // 한 곳을 더 들를 때마다 졸린 시간이 5분 이상 줄어야 담는다. 카카오맵에 담을 수 있는 5곳까지.
+  // 눈 붙일 곳끼리는 60분 이상 떼고, 도착까지 30분이 안 남은 곳은 고르지 않는다. 60분, 5분, 30분은 앱이 정했다.
+  const GAP = 60, VIA = 5, TAIL = 30, WORTH = 5;
   const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
   function plan(r, who, picked = [], tail = TAIL) {
-    const R = r.rests.map((x) => x[0]), out = [];
-    while (picked.length + out.length < VIA) {
-      const taken = [...picked, ...out], hard = long(drowsy(r, { ...who, at: new Set(taken) }), drowsyCut, 5);
-      const free = R.filter((x) => x >= 20 && r.min - x >= tail && taken.every((t) => Math.abs(t - x) >= GAP));
-      // x에서 눈 붙이고 나서 다음 눈 붙일 곳까지 남은 졸린 시간
-      const after = (x) => { const to = Math.min(...taken.filter((t) => t > x)); return hard.reduce((n, s) => n + Math.max(0, Math.min(s.b, to) - Math.max(s.a, x)), 0); };
-      let at;
-      for (const s of hard) {
-        const last = Math.max(0, ...taken.filter((t) => t <= s.a));
-        at = [free.filter((x) => x > last && x <= s.a).pop(), free.find((x) => x > s.a && x < s.b)].find((x) => x !== undefined && after(x) >= 5);
-        if (at !== undefined) break;
-      }
-      if (at === undefined) break;
-      // 눈을 붙여도 졸린 시간이 줄지 않으면 담지 않는다. 잠이 많이 모자라거나 한밤중이면 이렇게 된다.
-      if (score(r, who, [...taken, at]) >= score(r, who, taken)) break;
-      out.push(at);
+    const all = r.rests.map((x) => x[0]).filter((x) => x >= 20 && r.min - x >= tail);
+    const free = (set) => all.filter((x) => [...picked, ...set].every((t) => Math.abs(t - x) >= GAP));
+    const known = new Map(), left = (set) => { const key = [...set].sort((a, b) => a - b).join(); if (!known.has(key)) known.set(key, score(r, who, [...picked, ...set])); return known.get(key); };
+    // set에 더할 만한 곳. 졸리기 시작하기 바로 전 곳부터 늘어놓는다. 남는 시간이 같으면 앞에 있는 것을 고른다.
+    const next = (set) => {
+      const from = (long(drowsy(r, { ...who, at: new Set([...picked, ...set]) }), drowsyCut, 5)[0] || { a: 0 }).a;
+      return free(set).sort((x, y) => (x > from) - (y > from) || (x > from ? x - y : y - x)).map((x) => [...set, x]);
+    };
+    const pick = (sets) => sets.reduce((a, b) => (left(b) < left(a) ? b : a));
+    const late = ([...set]) => r.min - set.pop() < EASE_FOR;
+    const swap = (set) => { for (;;) { const to = pick([set, ...set.flatMap((_, i) => { const rest = set.filter((_, k) => k !== i); return free(rest).map((x) => [...rest, x]); })]); if (to === set) return set; set = to; } };
+    let best = [], now = [], chain = [];
+    while (left(best) && picked.length + now.length < VIA && now.length - best.length < 2) {
+      const more = next(now), link = next(chain);
+      if (!more.length && !link.length) break;
+      if (link.length) chain = link[0];
+      now = pick([...(more.length ? [swap(pick([...more].sort((a, b) => late(a) - late(b))))] : []), ...(link.length ? [swap(chain)] : [])]);
+      if (left(best) - left(now) >= WORTH * (now.length - best.length)) best = now;
     }
-    // 모두 들러도 5분도 줄지 않으면 권하지 않는다
-    if (out.length && score(r, who, picked) - score(r, who, [...picked, ...out]) < 5) return [];
-    return out.sort((a, b) => a - b);
+    return best.sort((a, b) => a - b);
   }
 
   // ---- 돌아오는 길 ----
@@ -275,5 +290,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, LEFT, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

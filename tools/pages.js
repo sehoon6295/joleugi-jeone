@@ -69,6 +69,8 @@ function makePages({ template, conf, said, data }) {
   `;
   const other = asks.filter((a) => a.fact && a.fact.same);
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
+  // 여러 줄이 이어지는 목록에서는 링크를 짧게 적는다. 질문은 그 페이지에 온전히 나온다
+  const brief = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}" aria-label="GenRank.com 원문, ${esc(a.q.title)}">GenRank.com 원문</a>`;
   // 그 장소의 GenRank 페이지
   const spot = (id, text) => (said.places[id] && said.places[id].e ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e)}">${esc(text)}</a>` : esc(text));
   // 가는 시간이 비슷한데 차이 나는 까닭. 오래 달린 뒤의 길이 뚜렷이 더 단조로울 때만 말한다.
@@ -107,7 +109,7 @@ function makePages({ template, conf, said, data }) {
       return `
       <li><a class="to" href="q/${a.file}.html"><h3>${esc(a.label)}</h3><p>가는 시간은 ${d ? `${d}분 차이` : '같아요'}${d ? '예요' : ''}.${why({ top: { ...top, name: short(top.name, a.label) }, to })}</p>
         <div class="bars">${[top, to].map((s) => `<b>${esc(short(s.name, a.label))}</b>${bar(s, max)}<em>${care(s)}</em>`).join('')}</div></a>
-        <p class="src">${source(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
+        <p class="src">${brief(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
     };
     return `
     <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
@@ -115,7 +117,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="pairs">${other.map(pair).join('')}
     </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
     <ul class="list">${rest.map((a) => `
-      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
+      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
     </ul>` : ''}
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
