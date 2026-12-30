@@ -36,7 +36,7 @@ jobs:
       - name: Collect the app
         run: |
           mkdir _site
-          cp -r index.html style.css app.js engine.js scene.js sitemap.xml q og data _site/
+          cp -r index.html style.css layout.css app.js engine.js scene.js sitemap.xml q og data _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
