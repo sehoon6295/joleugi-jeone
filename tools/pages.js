@@ -131,23 +131,23 @@ function makePages({ template, conf, said, data }) {
     const pair = (a) => {
       const { top, to } = a.fact, d = Math.abs(top.min - to.min), max = Math.max(top.all, to.all);
       return `
-      <li><a class="to" href="q/${a.file}.html" data-ask="${a.slug}"><h3>${esc(a.label)}</h3><p>가는 시간은 ${d ? `${d}분 차이` : '같아요'}${d ? '예요' : ''}.${why({ top: { ...top, name: short(top.name, a.label) }, to })}</p>
+      <li><a class="to" href="q/${a.file}.html" data-ask="${a.slug}" data-to="${to.id}" data-from="${to.from}"><h3>${esc(a.label)}</h3><p>가는 시간은 ${d ? `${d}분 차이` : '같아요'}${d ? '예요' : ''}.${why({ top: { ...top, name: short(top.name, a.label) }, to })}</p>
         <div class="bars">${[top, to].map((s) => `<b>${esc(short(s.name, a.label))}</b>${bar(s, max)}<em>${care(s)}</em>`).join('')}</div></a>
         <p class="src">${brief(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
     };
     return `
-    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
+    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 졸음이 가장 짧은 목적지'}</h2>${other.length ? `
     <p>AI에게 물은 질문 ${asks.length}개 중 ${other.length}개에, 많이 추천된 곳과 가는 시간이 비슷하면서 졸음은 짧은 곳이 있었습니다. 서울에서 오전 10시에 출발할 때입니다.</p>
     <ul class="pairs">${other.map(pair).join('')}
-    </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
-    <ul class="list">${rest.map((a) => `
-      <li><a href="q/${a.file}.html" data-ask="${a.slug}"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `졸음 구간이 가장 짧은 목적지는 ${esc(josa(short(a.best.name, a.label), '이에요', '예요'))}` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
+    </ul>${rest.length ? '\n    <h3 class="more">여행지별로 졸음이 가장 짧은 목적지</h3>' : ''}` : ''}${rest.length ? `
+    <ul class="list">${rest.map((a) => [a, a.best || a.spots[0]]).map(([a, s]) => `
+      <li><a href="q/${a.file}.html" data-ask="${a.slug}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span><small>${esc(a.label)}, ${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a><p class="src">${brief(a)}, ${spot(s.id, short(s.name, a.label))}</p></li>`).join('')}
     </ul>` : ''}
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
-  const DRAWN = 4; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
+  const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
   const pic = (path, name) => `${conf.site ? site : path.includes('/') ? '../' : ''}og/${name}.png?v=${said.week}-${DRAWN}`;
   const head = (html, title, desc, path, name) => html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
@@ -175,7 +175,7 @@ function makePages({ template, conf, said, data }) {
     .replace(/<a id="aispot"[^>]*>[^<]*/, () => `<a id="aispot" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e || '')}">${esc(data.places[id].name)}`);
 
   const out = {};
-  let home = head(template, '졸기 전에: 가는 길 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
+  let home = head(template, '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
   home = put(home, 'fresh', freshList());
   home = put(home, 'asks', facts());

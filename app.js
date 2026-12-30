@@ -949,7 +949,7 @@
     open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
     chosen = $('to').value !== document.documentElement.dataset.to; // 받은 링크나 지난번에 고른 목적지
     document.addEventListener('click', (e) => {
-      const a = e.target.closest('#picks a[data-to], #fresh a[data-to]');
+      const a = e.target.closest(':is(#picks, #fresh, #asks) a[data-to]'); // 첫 화면 아래 목록은 질문 페이지로 넘어가지 않고 목적지만 바꾼다
       if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       cameFrom = null;

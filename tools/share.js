@@ -9,7 +9,7 @@ const HOME = { id: 'odongdo', from: 'seoul' };
 function shareCards({ conf, said, data }) {
   const asks = asksOf({ conf, said, data });
  return [
-    { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: HOME },
+    { file: 'home', lines: ['여행 가는 길', '어디서 졸릴까'], spot: HOME },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '얼마나 졸릴까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
