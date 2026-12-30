@@ -371,13 +371,17 @@
     const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]), n = names.length;
     // 결론 한 문장
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
+    const still = `${n ? `${times} 눈 붙여도` : planned().length ? '그냥 가면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`, short = left > REST && lacking();
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
-      : left ? `${n ? `${times} 눈 붙여도` : planned().length ? '그냥 가면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`
+      : short ? '쉼터로는 부족해요. 푹\u00a0자고\u00a0떠나세요'
+      : left ? still
       : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
       : '졸리기 쉬운 구간이 없어요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
     $('answer').classList.toggle('warn', noGo());
+    $('why').hidden = noGo() || !short;
+    $('why').textContent = still;
     put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
    put('sumend', clock(route.min), n ? `멈춤 ${dur(n * REST)} 포함` : '멈춤 없음');
   }
@@ -388,6 +392,12 @@
     if (noGo()) return [];
     if (plans.route !== route) plans = { route, at: {} };
     return (plans.at[[depMin(), upAt(), sleep, ...picked].join()] ??= Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, picked));
+  };
+  // 쉼터로는 부족한 때: 추천대로 들러도 줄어드는 졸음이 멈추는 시간보다 짧고, 졸음이 한 번 멈추는 시간보다 길게 남는다.
+  // 쉼터가 없거나 도착 직전에만 있는 길은 졸음 탓이 아니라 뺀다.
+  const lacking = () => {
+    const best = planned(), rest = total(long(drowsyLine(route, new Set(best)), drowsyCut, 5));
+    return !noGo() && rest > REST && strain(route) - rest < REST * Math.max(1, best.length) && (best.length > 0 || (noWay() && !nearEnd()));
   };
   // 추천한 곳에 모두 들러도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
@@ -870,6 +880,7 @@
     const fell = (on) => { $('retry').hidden = !on; $('trip').inert = on; document.documentElement.toggleAttribute('data-fail', on); }; // 받지 못하면 빈 칸들은 숨긴다
     fell(false);
     $('answer').textContent = '길을 살펴보고 있어요';
+    $('why').hidden = true;
     const slow = setTimeout(() => { $('say').textContent = SAY.slow; }, 4000);
     try { data = await getJson('data/routes.json', 30000, SAY.retry); } catch (e) {
       clearTimeout(slow);

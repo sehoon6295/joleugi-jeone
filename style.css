@@ -80,6 +80,7 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 #say { font-size: 15px; color: var(--soft); }
 #answer { margin-top: 1px; min-height: 1.34em; }
 #answer.warn { color: var(--warn); }
+#why { margin-top: 4px; font-size: 15px; color: var(--soft); }
 #sum { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 14px; }
 #sum div { min-width: 0; padding: 0 8px 0 12px; border-left: 1px solid var(--line); }
 #sum div:first-child { padding-left: 0; border-left: 0; }
@@ -156,7 +157,7 @@ i.drive { background: var(--drive); }
 .key i.ln.drive { background: var(--drive); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-[data-busy] :is(#answer, #sum, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
+[data-busy] :is(#answer, #why, #sum, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
 [data-fail] :is(#go, .show, .near, #sum, #back, #cal, #ai) { display: none; }
 
