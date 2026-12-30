@@ -379,7 +379,7 @@
       : plain ? (n === 1 ? `${names[0]}에서 ${NAP}분 눈 붙이세요` : `${names[0]}부터 ${times} 눈 붙이세요`)
       : '졸리기 쉬운 구간이 없어요';
     if ($('answer').textContent !== answer) $('answer').textContent = answer;
-    $('answer').classList.toggle('warn', noGo());
+    $('answer').classList.toggle('warn', noGo() || short);
     $('why').hidden = noGo() || !short;
     $('why').textContent = still;
     put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
