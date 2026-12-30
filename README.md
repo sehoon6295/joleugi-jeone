@@ -58,7 +58,7 @@ node tools/pages-node.cjs
 |---|---|---|---|
 | <img src="docs/phone-1.png" width="195" alt="첫 화면"> | <img src="docs/phone-2.png" width="195" alt="졸음 짧은 순서로 늘어놓은 단풍 산"> | <img src="docs/phone-3.png" width="195" alt="달리는 장면과 졸음 선, 그 아래 옆으로 넘기는 쉼터 카드"> | <img src="docs/phone-4.png" width="195" alt="졸다가 사고가 나 도착하지 못한 화면"> |
 
-폭 390px 화면입니다. 서울에서 설악산, 오전 7시에 일어나 오후 1시 출발, 수면 7시간 이상일 때입니다.
+세 번째와 네 번째는 실제 아이폰에서, 첫 번째와 두 번째는 컴퓨터의 크롬에서 폭 390px로 찍었습니다. 서울에서 설악산, 오전 7시에 일어나 오후 1시 출발, 수면 7시간 이상일 때입니다.
 
 고속도로에서 보는 것으로 꾸몄습니다. 휴대폰 화면과 색, 크기는 [`style.css`](style.css)에, 다른 폭에서 달라지는 배치는 [`layout.css`](layout.css)에 있습니다.
 

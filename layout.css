@@ -35,6 +35,8 @@
   #crashbtn { min-height: 44px; margin-top: 8px; }
   [data-busy] .near > * { opacity: .25; }
 }
+/* 아이폰은 화면 맨 위를 흐리게 덮는다. 첫 줄이 가려지지 않게 내린다 */
+@supports (-webkit-touch-callout: none) { @media (max-width: 999px) { main { padding-top: 36px; } } }
 @media (hover: none) { #rests { scrollbar-width: none; } }
 @media (max-width: 350px) {
   h1 { font-size: 24px; }

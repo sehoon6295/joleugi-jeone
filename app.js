@@ -187,10 +187,10 @@
     $('dot-drive').setAttribute('cx', x); $('dot-drive').setAttribute('cy', y.toFixed(1));
     const put = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
     const rest = nap >= 0 || !run ? restAt(m) : null, btn = $('herebtn');
-    // 단추는 달리는 동안 늘 떠 있고, 차로를 옮길 거리가 남은 다음 눈 붙일 곳을 고른다
+    // 단추는 달리는 동안 늘 떠 있고, 차로를 옮길 거리가 남은 다음 눈 붙일 곳을 고른다. 멈춰 있을 때는 가까워도 바로 다음 곳을 고른다
     const into = run && nap < 0 && bays.find((b) => stops.has(b[0]) && ahead(b[0]) >= 0 && ahead(b[0]) <= EXIT);
     const gone = doom !== null && ahead(doom) < 44; // 눈이 감겨 차로를 벗어나는 중
-    const goal = nap >= 0 || into || gone ? null : bays.find((b) => ahead(b[0]) > EXIT);
+    const goal = nap >= 0 || into || gone ? null : bays.find((b) => (run ? ahead(b[0]) > EXIT : b[0] >= m));
     btn.classList.toggle('off', !goal);
     btn.disabled = !goal;
     if (goal) { const on = stops.has(goal[0]); btn.dataset.at = goal[0]; put('heretop', goal[1].replace(/\s*\(.*\)$/, '')); put('heredo', on ? '빼기' : '담기'); }
@@ -615,7 +615,7 @@
     const when = leave(), { by, best } = when;
     if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${leaveWhen(when)} 나서면 덜 졸려요`);
     else if (by !== null) say(`돌아올 땐 ${leaveWhen(when)} 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
-    else if (best !== null) say('오늘 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
+    else if (best !== null) say('같은 날 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
     else say('돌아오는 길 보기', '나설 때 다시 열면 그때 시각으로 계산해요');
   }
   // ---- 돌아올 때 캘린더 알림 ----
@@ -880,6 +880,10 @@
     const on = $('picklist').querySelector('[aria-current]');
     if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' }); }
   }
+
+  // 손가락으로 누른 뒤에는 키보드용 노란 테두리를 숨긴다(아이폰은 코드로 옮긴 초점에도 테두리를 그린다)
+  addEventListener('pointerdown', (e) => document.documentElement.toggleAttribute('data-touch', e.pointerType === 'touch'), true);
+  addEventListener('keydown', () => document.documentElement.removeAttribute('data-touch'), true);
 
   async function start() {
     const now = new Date();
