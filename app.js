@@ -394,10 +394,10 @@
     return (plans.at[[depMin(), upAt(), sleep, ...picked].join()] ??= Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, picked));
   };
   // 쉼터로는 부족한 때: 추천대로 들러도 줄어드는 졸음이 멈추는 시간보다 짧고, 졸음이 한 번 멈추는 시간보다 길게 남는다.
-  // 쉼터가 없거나 도착 직전에만 있는 길은 졸음 탓이 아니라 뺀다.
+  // 권할 곳이 없으면 도착 직전에 있는 곳까지 넣어 본다. 쉼터가 없는 길은 뺀다.
   const lacking = () => {
-    const best = planned(), rest = total(long(drowsyLine(route, new Set(best)), drowsyCut, 5));
-    return !noGo() && rest > REST && strain(route) - rest < REST * Math.max(1, best.length) && (best.length > 0 || (noWay() && !nearEnd()));
+    const best = planned().length ? planned() : lastStops(), rest = total(long(drowsyLine(route, new Set(best)), drowsyCut, 5));
+    return !noGo() && rest > REST && strain(route) - rest < REST * Math.max(1, best.length) && noWay();
   };
   // 추천한 곳에 모두 들러도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
@@ -407,10 +407,11 @@
   // 눈 붙일 곳은 있는데 어디서 눈을 붙여도 졸음이 줄지 않는 때(잠이 모자라거나 한밤중)
   const noWay = () => route.rests.some(([m]) => m >= 20);
   // 도착 직전에 눈 붙일 곳만 있어서 담지 않은 때
-  const nearEnd = () => Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0).length > 0;
+  const lastStops = () => (noGo() ? [] : Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0));
+  const nearEnd = () => lastStops().length > 0;
   // 졸린 구간이 있는데 권할 곳이 없을 때 하는 말
   const noStop = () => (!route.rests.length ? SAY.noRests
-    : nearEnd() ? '눈 붙일 만한 곳이 도착 직전에만 있어요. 떠나기 전에 눈 붙이고 가세요.'
+    : nearEnd() ? '눈 붙일 만한 곳이 도착할 때가 다 되어서야 나와요. 떠나기 전에 눈 붙이고 가세요.'
     : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
     : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
   let centred = null; // 마지막으로 가운데에 놓은, 알아서 담은 곳

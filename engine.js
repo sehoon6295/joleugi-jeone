@@ -224,7 +224,7 @@
   // 눈 붙일 곳끼리는 60분 이상 떼고, 도착까지 30분이 안 남은 곳은 고르지 않는다. 60분, 5분, 30분은 앱이 정했다.
   const GAP = 60, VIA = 5, TAIL = 30, WORTH = 5;
   const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
-  function plan(r, who, picked = [], tail = TAIL) {
+  function choose(r, who, picked, tail) {
     const all = r.rests.map((x) => x[0]).filter((x) => x >= 20 && r.min - x >= tail);
     const free = (set) => all.filter((x) => [...picked, ...set].every((t) => Math.abs(t - x) >= GAP));
     const known = new Map(), left = (set) => { const key = [...set].sort((a, b) => a - b).join(); if (!known.has(key)) known.set(key, score(r, who, [...picked, ...set])); return known.get(key); };
@@ -245,6 +245,14 @@
       if (left(best) - left(now) >= WORTH * (now.length - best.length)) best = now;
     }
     return best.sort((a, b) => a - b);
+  }
+  // 도착까지 한 시간이 안 남은 곳은 멈추는 시간보다 졸음이 더 많이 줄 때만 권한다. 그렇지 않으면 그보다 앞에서만 다시 고른다.
+  // 눈 붙일 곳끼리 60분 이상 떼므로 그런 곳은 마지막 한 곳뿐이다. tail이 0이면(도착 직전에라도 있는지 볼 때) 따지지 않는다.
+  function plan(r, who, picked = [], tail = TAIL) {
+    const best = choose(r, who, picked, tail), end = best[best.length - 1];
+    if (!tail || !best.length || r.min - end >= EASE_FOR) return best;
+    const all = [...picked, ...best];
+    return score(r, who, all.filter((x) => x !== end)) - score(r, who, all) > REST ? best : choose(r, who, picked, EASE_FOR);
   }
 
   // ---- 돌아오는 길 ----
