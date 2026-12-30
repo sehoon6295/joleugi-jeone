@@ -16,6 +16,7 @@
     aiAgain: 'AI 답 자료를 다시 받고 있어요.',
     back: '돌아오는 길을 불러오지 못했어요', // 누르면 다시 받는다
     cal: '파일을 열어 저장하면 끝나요', // 캘린더에 담기를 누른 뒤
+    noRestsOk: '이 길에서는 휴게소를 찾지 못했어요. 졸리면 안전한 곳에 세우고 쉬세요.', // 졸리기 쉬운 구간이 없는 길
     noRests: '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.',
     noRoad: '가까운 도로를 찾지 못했어요. 도시를 골라 주세요.',
     noRoute: '길을 계산하지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
@@ -371,7 +372,7 @@
     const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]), n = names.length;
     // 결론 한 문장
     const times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
-    const still = `${n ? `${times} 눈 붙여도` : planned().length ? '그냥 가면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`, short = left > REST && lacking();
+    const still = `${n ? `${times} 눈 붙여도` : planned().length ? '그냥 가면' : '가는 길에'} ${dur(left).replace(' ', '\u00a0')}은 졸릴 수 있어요`, short = falls(h);
     const answer = sleep < TOO_LITTLE ? '오늘은 운전하지 마세요'
       : upTooLong() ? '자고 나서 출발하세요'
       : short ? '쉼터로는 부족해요. 푹\u00a0자고\u00a0떠나세요'
@@ -382,7 +383,7 @@
     $('answer').classList.toggle('warn', noGo() || short);
     $('why').hidden = noGo() || !short;
     $('why').textContent = still;
-    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깼어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
+    put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깨어 있어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
    put('sumend', clock(route.min), n ? `멈춤 ${dur(n * REST)} 포함` : '멈춤 없음');
   }
  // 졸음: 수면 시간과 출발 시각에 맞춰 졸리기 전에 눈 붙일 곳을 고른다. 눈을 붙여도 풀 수 없을 때는 고르지 않는다.
@@ -399,6 +400,8 @@
     const best = planned().length ? planned() : lastStops(), rest = total(long(drowsyLine(route, new Set(best)), drowsyCut, 5));
     return !noGo() && rest > REST && strain(route) - rest < REST * Math.max(1, best.length) && noWay();
   };
+  // 결론에서 푹 자고 떠나라고 말하는 때. 위쪽 안내에서는 같은 말을 되풀이하지 않는다
+  const falls = (h) => total(h.drive) > REST && lacking();
   // 추천한 곳에 모두 들러도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
@@ -425,10 +428,10 @@
     const who = { dep: depMin(), up: upAt(), sleep }, tell = !noGo() && strain(route) > 0;
     $('resth').textContent = stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙일 곳';
     $('restmsg').textContent = auto && stops.size && slight() ? `${noHelp()} 꼭 가야 한다면 여기서라도 쉬어 가세요.`
-      : auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
-      : !route.rests.length ? noStop()
+      : auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분${stops.size > 1 ? '씩' : ''} 멈추는 것으로 골랐어요.${leftover(nap)}`
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 잠깐 덜할 뿐이에요.'
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 잠깐 덜할 뿐이에요.'
+      : !route.rests.length ? (h.drive.length ? SAY.noRests : SAY.noRestsOk)
       : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length && !slight() ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
@@ -486,7 +489,7 @@
     $('golink').href = `https://map.kakao.com/link/by/car/${[ends[0], ...via.map((r) => spot(r[1], [r[2], r[3]])), ends[1]].join('/')}`;
     $('golink').textContent = via.length ? `${via.length}곳 들러 카카오맵에서 열기` : '카카오맵에서 열기';
     const names = via.length > 2 ? `${via[0][1]} 등 ${via.length}곳` : via.map((r) => r[1]).join(', ');
-    $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${endName()}까지 가는 길을 엽니다.` : `눈 붙일 곳을 고르면 들르는 길로 엽니다.`}${picked.length > VIA ? ` 앞의 ${VIA}곳까지만 담겨요.` : ''} 카카오맵이 그때 교통 상황으로 길을 다시 잡아요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
+    $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${endName()}까지 가는 길을 엽니다.` : route.rests.length ? '눈 붙일 곳을 고르면 들르는 길로 엽니다.' : `${endName()}까지 가는 길을 엽니다.`}${picked.length > VIA ? ` 앞의 ${VIA}곳까지만 담겨요.` : ''} 카카오맵이 그때 교통 상황으로 길을 다시 잡아요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
   }
   // ---- 함께 추천된 곳 중 졸음이 짧은 한 곳 ----
   // 고르는 방법은 engine.js 의 easier. 질문별 페이지와 첫 화면의 비교도 같은 것을 쓴다.
@@ -551,7 +554,7 @@
     if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = SAY.ai; return; }
     const name = data.places[id].name, w = said.words;
     $('aih').textContent = w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
-    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.total}편 중 ${s.n}편이 ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
+    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.n === s.total ? `${s.total}편이 모두` : `${s.total}편 중 ${s.n}편이`} ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
     $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
     spotLink(id, $('aispot'));
     const [y, m, d] = said.week.split('-').map(Number);
@@ -775,22 +778,22 @@
   function render() {
     if (wreck >= 0) halt();
     if (auto) { stops.clear(); planned().forEach((m) => stops.add(m)); }
-    const l = lines(), h = hard(l);
+    const l = lines(), h = hard(l), short = falls(h);
     const early = Math.round(debt(sleep) / 5) * 5;
     $('sleepmsg').hidden = sleep === FULL;
-    $('sleepmsg').classList.toggle('warn', sleep <= TOO_LITTLE); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
+    $('sleepmsg').classList.toggle('warn', sleep < TOO_LITTLE || (sleep === TOO_LITTLE && !short)); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요.`
-      : sleep === TOO_LITTLE ? `되도록 더 자고 출발하세요. ${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸려요.`
+      : sleep === TOO_LITTLE ? `${short ? '' : '되도록 더 자고 출발하세요. '}${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸려요.`
       : `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`;
     if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     showWake();
     const up = upAt(), woke = `${wakeMin() < 0 ? '어제 ' : ''}${hm(wakeMin())}에 일어났다면`;
     $('wakemsg').hidden = sleep < TOO_LITTLE || up + route.min <= LONG_UP;
-    $('wakemsg').classList.toggle('warn', upTooLong() || up >= LONG_UP);
-    $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요. 자고 나서 출발하세요.`
-      : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요. 자고 나서 출발하세요.`
-      : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 한동안 조금 덜할 뿐이에요.`
+    $('wakemsg').classList.toggle('warn', upTooLong() || (up >= LONG_UP && !short));
+    $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요.`
+      : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요.`
+      : up >= LONG_UP ? `${short ? '' : '되도록 자고 출발하세요. '}${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 한동안 조금 덜할 뿐이에요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);

@@ -113,11 +113,11 @@ function makePages({ template, conf, said, data }) {
     };
     return `
     <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 가는 길 보기'}</h2>${other.length ? `
-    <p>AI에게 물은 질문 ${asks.length}개 중 ${other.length}개에, 많이 추천된 곳과 가는 시간이 비슷하면서 졸음은 짧은 곳이 있었습니다.</p>
+    <p>AI에게 물은 질문 ${asks.length}개 중 ${other.length}개에, 많이 추천된 곳과 가는 시간이 비슷하면서 졸음은 짧은 곳이 있었습니다. 서울에서 오전 10시에 출발할 때입니다.</p>
     <ul class="pairs">${other.map(pair).join('')}
     </ul>${rest.length ? '\n    <h3 class="more">다른 질문</h3>' : ''}` : ''}${rest.length ? `
     <ul class="list">${rest.map((a) => `
-      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
+      <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `가장 덜 졸린 목적지는 ${esc(josa(short(a.best.name, a.label), '이에요', '예요'))}` : `“${esc(a.q.title)}”`}</small></a><p class="src">${brief(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
     </ul>` : ''}
     <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
@@ -174,7 +174,7 @@ function makePages({ template, conf, said, data }) {
     <p>${lead(a)}${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
     </ul>
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수는 ${source(a)}, ${week}</p>
+    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수의 출처: ${source(a)}, ${week}</p>
   </section>
   `);
     h = put(h, 'asks', askList(a));
