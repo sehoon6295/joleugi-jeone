@@ -61,7 +61,7 @@
   #scene { margin-left: 0; margin-right: 0; }
 }
 @media (min-width: 681px) and (max-width: 999px) {
-  #stage { height: 360px; }
+  #stage { height: 360px; margin-top: 20px; }
   #go { margin: 10px 0 0; padding: 10px 0; }
 }
 
