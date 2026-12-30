@@ -400,6 +400,7 @@
       : !route.rests.length ? noStop()
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 풀리지 않아요.'
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 풀리지 않아요.'
+      : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
       : noStop();
@@ -411,6 +412,8 @@
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
       const why = [];
+      // 직접 담은 곳을 빼도 졸릴 시간이 그대로면 알린다
+      if (on && !auto && !noGo() && strain(route) && total(long(drowsyLine(route, new Set([...stops].filter((s) => s !== m))), drowsyCut, 5)) <= total(h.drive)) why.push('빼도 졸릴 시간은 그대로예요');
       if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 눈 붙이기 좋아요' : '졸릴 때라 눈 붙이고 가야 해요');
      b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '빼기' : '담기';

@@ -163,18 +163,22 @@
     return Math.max(dayPart(min, up) + long, (h < 18 ? 1 : h < 20 ? (20 - h) / 2 : 0) * NIGHT(h, up / 60));
   }
   // dep 출발 시각(분), up 출발할 때 깨어 있은 시간(분), sleep 수면 시간, at 눈 붙일 곳
+  // 멈추면 20분 늦게 달리므로 밤에는 시간대 몫이 오른다. 일찍 멈춰 덜어 낼 운전 시간이 적으면 오른 몫이 더 커서, 눈을 붙였는데 더 졸리다고 나왔다.
+  // 눈 붙이면 한 시간쯤 졸음이 준다는 실험과 맞지 않으므로, 담은 곳 가운데 k곳에만 들렀을 때를 모두 보고 가장 낮은 값을 쓴다. 그래서 담을수록 졸음이 늘지는 않는다.
   function drowsy(r, { dep, up, sleep, at = new Set() }) {
-    let last = 0, rested = 0;
+    const since = [0]; // since[k]: k곳에 들렀을 때 마지막으로 눈 붙인 뒤 달린 시간(분) 가운데 가장 짧은 것
     const short = (debt(sleep) / WINDING) * drowsyCut; // 모자란 잠은 눈을 붙여도 없어지지 않는다
     return r.mono.map((_, i) => {
       const near = r.mono.slice(Math.max(0, i - 6), i + 7), m = near.reduce((x, y) => x + y, 0) / near.length;
-      const day = awakePart(dep + i + rested, up + i + rested); // 눈을 붙여서는 풀리지 않는다
-      if (at.has(i)) { last = i - Math.min(LEFT, i - last); rested += REST; }
-      const since = i - last;
-      const dull = (m / 100) * Math.min(1, (since / STRAIGHT) * drowsyCut);
-      // 굽은 길이라도 멈추지 않고 3시간을 넘기면 졸리기 쉬운 것으로 본다
-      const tired = Math.min(drowsyCut * 1.2, (since / WINDING) * drowsyCut);
-      return Math.min(1, short + day + Math.max(dull, tired));
+      if (i) since.forEach((s, k) => { since[k] = s + 1; });
+      if (at.has(i)) for (let k = since.length; k > 0; k--) since[k] = Math.min(since[k] ?? Infinity, LEFT, since[k - 1]);
+      return Math.min(1, ...since.map((s, k) => {
+        const day = awakePart(dep + i + k * REST, up + i + k * REST); // 눈을 붙여서는 풀리지 않는다
+        const dull = (m / 100) * Math.min(1, (s / STRAIGHT) * drowsyCut);
+        // 굽은 길이라도 멈추지 않고 3시간을 넘기면 졸리기 쉬운 것으로 본다
+        const tired = Math.min(drowsyCut * 1.2, (s / WINDING) * drowsyCut);
+        return short + day + Math.max(dull, tired);
+      }));
     });
   }
   // 기준을 넘는 구간. 사이가 gap분 이내면 하나로 본다.
