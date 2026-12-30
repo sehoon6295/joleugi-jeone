@@ -567,8 +567,8 @@
     if ($('back').hidden) return;
     if (!ready) { say(SAY.back, '다시 불러오기'); return; }
     const { by, best } = leave();
-    if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${oclock(by)}까지 나서면 졸리기 쉬운 구간이 없어요`);
-    else if (by !== null) say(`오늘 돌아오려면 ${oclock(by)}까지 나서세요`, `${by + 30 < 1440 ? '더 늦으면 졸리기 쉬워요. ' : ''}돌아오는 길 보기`);
+    if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${oclock(by)}까지 나서면 덜 졸려요`);
+    else if (by !== null) say(`돌아올 땐 ${oclock(by)}까지 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
     else if (best !== null) say('오늘 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
     else say('돌아오는 길 보기', '나설 때 다시 열면 그때 시각으로 계산해요');
   }
