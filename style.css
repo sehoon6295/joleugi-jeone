@@ -94,6 +94,10 @@ i.drive { background: var(--drive); }
 #back b { display: block; font-weight: 700; letter-spacing: -.02em; }
 #back small { display: block; font-size: 13px; color: var(--soft); }
 #back::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+#back:has(+ #cal:not([hidden])) { border-radius: 14px 14px 4px 4px; }
+#cal { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; width: 100%; min-height: 46px; margin-top: 2px; padding: 11px 16px; border: 0; border-radius: 4px 4px 14px 14px; background: var(--panel); text-align: left; line-height: 1.5; }
+#cal b { font-size: 15px; font-weight: 700; color: var(--tintink); }
+#cal small { font-size: 13px; color: var(--soft); }
 [data-home] .field:nth-child(1)::before { transform: scaleX(-1); }
 
 /* 장면과 그래프 */
@@ -152,9 +156,9 @@ i.drive { background: var(--drive); }
 .key i.ln.drive { background: var(--drive); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-[data-busy] :is(#answer, #sum, #back, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
+[data-busy] :is(#answer, #sum, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
-[data-fail] :is(#go, .show, .near, #sum, #back, #ai) { display: none; }
+[data-fail] :is(#go, .show, .near, #sum, #back, #cal, #ai) { display: none; }
 
 /* 쉴 곳 */
 .near { margin-top: 34px; }
@@ -217,7 +221,6 @@ i.drive { background: var(--drive); }
 #picklist button[aria-current] { background: var(--tint); }
 #picklist button[aria-current] .bar { background: var(--panel); }
 @media (hover: hover) { #picklist button:not([aria-current]):hover { background: color-mix(in srgb, var(--track) 55%, var(--panel)); } }
-@media (min-width: 681px) { #pick { margin: auto; border-radius: 22px; } }
 
 /* 누를 수 있는 목록 */
 .list { list-style: none; margin: 14px 0 0; padding: 0; border-radius: 18px; background: var(--panel); overflow: hidden; }
@@ -266,49 +269,3 @@ footer dd { margin-bottom: 10px; }
 
 /* 두 칸이 나란히 들어가게 시계 그림은 숨기고, 칸 어디를 눌러도 시각을 고르게 한다 */
 .field input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; opacity: 0; }
-@media (max-width: 350px) {
-  h1 { font-size: 24px; }
-  .field:nth-child(-n+2) select { font-size: 18px; }
-  #tobtn { padding-left: 7px; font-size: 18px; }
-  .field:nth-child(2) label { left: 7px; }
-  #tobtn.long { font-size: 15px; }
-  .field:nth-child(n+3) :is(input, select) { padding-right: 0; font-size: 14.5px; letter-spacing: -.045em; }
-  .field:nth-child(3) { margin-left: 10px; }
-  .field:nth-child(4) { margin-right: 10px; }
-  .field.when select { width: 48px; padding-left: 7px; }
-  .field:nth-child(4) label { left: 7px; }
-  .field:nth-child(4):has(select)::after { left: 36px; }
-  .field:nth-child(5) select { padding-right: 22px; }
-  #sum b { font-size: 17px; }
-  .views button { padding: 0 8px; font-size: 14px; }
-  #play { padding: 0 13px; font-size: 14px; }
-}
-@media (min-width: 681px) {
-  #stage { margin: 0; border-radius: 22px; }
-  #scene { margin-left: 0; margin-right: 0; }
-}
-@media (min-width: 681px) and (max-width: 999px) {
-  #stage { height: 360px; }
-  #go { margin: 10px 0 0; padding: 10px 0; }
-}
-
-/* 컴퓨터: 왼쪽에서 고르고 결론을 읽고, 오른쪽에서 길을 본다 */
-@media (min-width: 1000px) {
-  html { scroll-padding-bottom: 24px; }
-  main { max-width: 1240px; padding: 30px 32px 56px; }
-  .plan { display: grid; grid-template-columns: minmax(360px, 400px) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: 44px; }
-  .plan > * { grid-column: 1; }
-  .show { grid-column: 2; grid-row: 1 / 7; align-self: start; position: sticky; top: 24px; margin-top: 0; }
-  h1 { font-size: 30px; }
-  #stage { height: clamp(320px, calc(100vh - 460px), 460px); }
-  .near { margin-top: 28px; }
-  #go { position: static; margin: 8px 0 0; padding: 0; background: none; box-shadow: none; }
-  #mate { margin-top: 24px; }
-  #picks .list, #asks .list { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
-  :is(#picks, #asks) .list li { background: var(--panel); box-shadow: none; }
-  :is(#picks, #asks) .list li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .pairs { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  #picks, #asks { margin-top: 64px; }
-  :is(#picks, #asks) h2 { font-size: 25px; }
-  :is(#picks, #asks, #ai) p { max-width: 74ch; }
-}

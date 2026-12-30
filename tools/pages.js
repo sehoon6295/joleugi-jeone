@@ -76,8 +76,12 @@ function makePages({ template, conf, said, data }) {
   const why = ({ top, to }) => (late(top) - late(to) >= 15 ? ` ${esc(top.name)} 길은 오래 달린 뒤에도 곧게 이어져요.` : '');
   // 첫 화면 맨 위 한 문장: 서울에서 차로 가는 추천지 가운데 가는 길에 졸리기 쉬운 곳의 수와, 졸음을 말한 AI 답의 수
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
+  // 졸리기 쉬운 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
+  const tiring = (id) => { const r = (data.routes[`seoul-${id}`] || [])[0]; return !!r && Engine.strain(r, WHO) >= 5; };
+  const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
+    + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
   const homeLine = () => (sleepy ? `
-  <p id="fact">서울에서 차로 가는 AI 추천지 ${drives.length}곳 중 <b>${sleepy}곳</b>은 가는 길에 졸리기 쉬운데, 그걸 말한 AI 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a></p>
+  <p id="fact">국내 여행지를 물으니 AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 곳을 추천했는데, 그걸 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a></p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
@@ -113,7 +117,7 @@ function makePages({ template, conf, said, data }) {
     <ul class="list">${rest.map((a) => `
       <li><a href="q/${a.file}.html"><b>${esc(a.label)}</b><small>${a.land.length > 1 ? `${esc(short(a.best.name, a.label))} 가는 길이 졸음이 가장 짧아요` : `“${esc(a.q.title)}”`}</small></a><p class="src">${source(a)}${a.land.length > 1 ? `, ${spot(a.best.id, short(a.best.name, a.label))}` : ''}</p></li>`).join('')}
     </ul>` : ''}
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${sleepy}곳은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳이고, ${drives.length}곳에 제주와 서울에서 가까운 곳은 넣지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
+    <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
@@ -156,7 +160,7 @@ function makePages({ template, conf, said, data }) {
     const first = a.fact ? a.fact.top : [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 맨 위에서 말한 곳. 없으면 가장 많이 추천된 곳
     let h = head(template, `${title} | 졸기 전에`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
     h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${first.id}">`)
-      .replace('href="style.css"', 'href="../style.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
+      .replace('href="style.css"', 'href="../style.css"').replace('href="layout.css"', 'href="../layout.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
     h = put(h, 'top', `
     <p class="home"><a href="../">졸기 전에</a></p>
     <h1>${esc(title).replace('가는 길', '가는&nbsp;길')}</h1>

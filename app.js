@@ -15,6 +15,7 @@
     ai: 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.', // 아래에 '다시 불러오기' 단추가 함께 뜬다
     aiAgain: 'AI 답 자료를 다시 받고 있어요.',
     back: '돌아오는 길을 불러오지 못했어요', // 누르면 다시 받는다
+    cal: '파일을 열어 저장하면 끝나요', // 캘린더에 담기를 누른 뒤
     noRests: '이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요.',
     noRoad: '가까운 도로를 찾지 못했어요. 도시를 골라 주세요.',
     noRoute: '길을 계산하지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
@@ -563,6 +564,7 @@
   const leave = () => Engine.leaveBy(backOf($('to').value)[0], { from: home ? homeFrom : arriveMin() + STAY, wake: wakeMin(), sleep });
   function drawBack() {
     const ready = backOf($('to').value), say = (b, small) => { $('backh').textContent = b; $('backp').textContent = small; $('backp').hidden = !small; };
+    drawCal();
     $('back').hidden = !home && (noGo() || !(ready || lost));
     if ($('back').hidden) return;
     if (!ready) { say(SAY.back, '다시 불러오기'); return; }
@@ -571,6 +573,46 @@
     else if (by !== null) say(`돌아올 땐 ${oclock(by)}까지 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
     else if (best !== null) say('오늘 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
     else say('돌아오는 길 보기', '나설 때 다시 열면 그때 시각으로 계산해요');
+  }
+  // ---- 돌아올 때 캘린더 알림 ----
+  // 나설 시각 30분 전에 울리는 일정 파일(.ics)을 이 브라우저에서 만든다. 일정에 적힌 주소(?back=1)를 누르면 돌아오는 길이 바로 열린다.
+  const EARLY = 30; // 이 앱이 정했다
+  // 담을 시각. 이미 여행지에 있거나 내 위치에서 떠나면 담지 않는다. 오늘 그 시각이 지났으면 내일 떠나는 것으로 본다.
+  function calAt() {
+    if (!route || noGo() || $('from').value === 'here' || !backOf($('to').value) || (home && !before)) return null;
+    const { by, best } = leave(), t = home ? depMin() : by ?? best, d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    if (t === null || (t > now && t - EARLY <= now)) return null;
+    const late = by === null || t > by;
+    return { t, day: t > now ? 0 : 1, late, say: late ? '돌아오는 길에 졸리기 쉬워요. 눈 붙일 곳을 정하고 나서세요.' : `${oclock(by)}까지 나서면 덜 졸려요. 운전 시간과 시간대로 어림한 시각이에요.` };
+  }
+  function drawCal() {
+    const c = calAt();
+    $('cal').hidden = !c;
+    if (c) $('calp').textContent = `${c.day ? '내일 ' : ''}${oclock(c.t - EARLY)} 알림`;
+  }
+  function calFile({ t, day, say }) {
+    const at = new Date(), utc = (d) => d.toISOString().replace(/[-:]|\.\d+/g, ''), text = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+    at.setDate(at.getDate() + day);
+    at.setHours(0, t, 0, 0);
+    const from = $('from').value, to = $('to').value, link = new URL(`${/\/q\/[^/]*$/.test(location.pathname) ? '../' : './'}?to=${to}&from=${from}&back=1`, location.href).href;
+    // 한 줄은 75바이트까지라 긴 줄은 접는다
+    const fold = (s) => { let out = '', n = 0; for (const c of s) { const b = new TextEncoder().encode(c).length; if (n + b > 74) { out += '\r\n '; n = 1; } out += c; n += b; } return out; };
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//joleugi-jeone//KO', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:${utc(at)}-${from}-${to}@joleugi-jeone`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(at)}`, `DTEND:${utc(new Date(+at + 15 * 60000))}`,
+      `SUMMARY:${text(`돌아올 시각: ${data.places[to].name}에서 ${data.origins[from]}까지`)}`, `DESCRIPTION:${text(`${say}\n지금 나서면 어떤지 보기: ${link}`)}`, `URL:${link}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(say)}`, `TRIGGER:-PT${EARLY}M`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+  }
+  function saveCal() {
+    const c = calAt();
+    if (!c) return;
+    const a = document.createElement('a'), day = new Date();
+    a.href = URL.createObjectURL(new Blob([calFile(c)], { type: 'text/calendar;charset=utf-8' }));
+    if (!/iP(hone|od|ad)/.test(navigator.userAgent)) a.download = 'joleugi-jeone.ics'; // 아이폰은 받지 않고 바로 열어야 캘린더가 뜬다
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    day.setDate(day.getDate() + c.day);
+    remember(day);
+    $('calp').textContent = SAY.cal;
   }
   function showHome() {
     document.documentElement.toggleAttribute('data-home', home);
@@ -604,11 +646,11 @@
   const KEEP = 'joleugi-jeone';
   let trip = null;
   function keep() { try { localStorage.setItem(KEEP, JSON.stringify({ from: lastFrom, to: $('to').value, sleep, trip })); } catch (e) { /* 저장을 막아 둔 브라우저 */ } }
-  function leaveNow() {
-    if (home || noGo() || $('from').value === 'here') return;
-    trip = { day: new Date().toDateString(), from: lastFrom, to: $('to').value, arrive: arriveMin(), wake: wakeMin() };
+  function remember(day) {
+    trip = { day: day.toDateString(), from: lastFrom, to: $('to').value, arrive: home ? homeFrom - STAY : arriveMin(), wake: wakeMin() };
     keep();
   }
+  function leaveNow() { if (!home && !noGo() && $('from').value !== 'here') remember(new Date()); }
   function kept() {
     try {
       const k = JSON.parse(localStorage.getItem(KEEP));
@@ -847,6 +889,7 @@
       else if (backOf($('to').value)) { goHome(false); goTop('trip'); }
       else { $('backp').textContent = '다시 불러오고 있어요'; askBack(); }
     };
+    $('cal').onclick = saveCal;
     $('golink').addEventListener('click', leaveNow);
     $('wakeday').onchange = () => { wakeDay = +$('wakeday').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
@@ -884,13 +927,15 @@
     $('scene').addEventListener('pointermove', drag);
     pickRoute(0);
     if (old) note('지난번 값이에요. 오늘 잔 시간으로 바꿔 주세요.');
-    // 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다
-    if (trip && trip.day === now.toDateString() && depMin() >= trip.arrive && $('from').value === trip.from && $('to').value === trip.to && !ask.get('to') && !$('picks')) {
+    // 캘린더 알림(?back=1)으로 열었거나, 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다
+    const from = $('from').value, to = $('to').value, rung = ask.get('back') === '1' && ask.get('to') === to;
+    const gone = trip && trip.day === now.toDateString() && from === trip.from && to === trip.to;
+    if (rung || (gone && depMin() >= trip.arrive && !ask.get('to') && !$('picks'))) {
       askBack().then(() => {
-        if (home || !backOf(trip.to) || $('to').value !== trip.to || $('from').value !== trip.from) return;
-        wake = (trip.wake + 1440) % 1440; wakeDay = trip.wake < 0 ? -1 : null;
+        if (home || !backOf(to) || $('to').value !== to || $('from').value !== from) return;
+        if (gone) { wake = (trip.wake + 1440) % 1440; wakeDay = trip.wake < 0 ? -1 : null; }
         goHome(true);
-        note(`${placeName()}에 잘 도착했나요? 지금 나서면 어떤지 보여 드려요.`);
+        note(`${rung ? `${placeName()}에서 돌아오는 길이에요.` : `${placeName()}에 잘 도착했나요?`} 지금 나서면 어떤지 보여 드려요.`);
       });
     }
     openStage();
