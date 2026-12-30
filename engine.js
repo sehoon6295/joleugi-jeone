@@ -150,12 +150,12 @@
   DAY.push([DAY[1][0] + 24, DAY[1][1]]);
   // 자정부터 새벽 6시까지는 깨어 있은 시간에 따라 크게 다르다. 위 비율에는 밤새 깨어 있던 차가 섞여 있어 갓 일어난 사람에게 맞지 않는다.
   // 그래서 이때는 졸음 예측 식(Three Process Model, Ingre 외 2014)으로 9점 졸음 점수를 구한다. S는 깨어 있은 시간, C와 U는 시각이다.
-  // 13.32는 날마다 밤 12시부터 7시간 자는 사람이 일어날 때의 S다. 모자란 잠은 debt로 따로 더한다. 깬 직후 한 시간쯤의 멍함(W)은 낮에도 넣지 않아 뺐다.
-  const score9 = (h, up) => 10.6 - 0.6 * (2.4 + (13.32 - 2.4) * Math.exp(-0.0353 * up) + 2.5 * Math.cos((Math.PI / 12) * (h - 16.8)) - 0.5 + 0.5 * Math.cos((Math.PI / 6) * (h - 19.8)));
+  // 13.43은 날마다 밤 12시부터 7시간 자는 사람이 일어날 때의 S다. 모자란 잠은 debt로 따로 더한다. 깬 직후 한 시간쯤의 멍함(W)은 낮에도 넣지 않아 뺐다.
+  const score9 = (h, up) => 10.6 - 0.6 * (2.4 + (13.43 - 2.4) * Math.exp(-0.0353 * up) + 2.5 * Math.cos((Math.PI / 12) * (h - 16.8)) - 0.5 + 0.5 * Math.cos((Math.PI / 6) * (h - 19.8)));
   // 7시에 일어나 오전 10시인 점수를 0, 7점을 조심할 기준으로 둔다. 6점을 넘으면 운전이 나빠진다(Åkerstedt 외 2014).
   const REF = score9(10, 3), NIGHT = (h, up) => (drowsyCut * Math.max(0, score9(h, up) - REF)) / (7 - REF);
-  // 이 식을 쓰는 몫(0~1). 밤 11시부터 자정, 새벽 6시부터 7시 사이에 이어서 바뀐다.
-  const nightly = (h) => (h < 6 ? 1 : h < 7 ? 7 - h : h > 23 ? h - 23 : 0);
+  // 이 식을 쓰는 몫(0~1). 밤 10시부터 자정, 새벽 6시부터 7시 사이에 이어서 바뀐다.
+  const nightly = (h) => (h < 6 ? 1 : h < 7 ? 7 - h : h > 22 ? (h - 22) / 2 : 0);
   const clockOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
   // 시각 min에 up분째 깨어 있을 때 더할 졸음. 눈을 붙여도 얼마 동안 조금 줄 뿐이라 달린 시간과 따로 더한다.
   function dayPart(min, up) {
@@ -234,14 +234,15 @@
 
   // ---- 돌아오는 길 ----
   // from(분)부터 그날 밤 12시 전까지 30분마다 나서 본다. by: 졸리기 쉬운 구간이 없는 가장 늦은 시각(없으면 null), best: 졸음이 가장 짧은 시각
+  // after: 오후 2시쯤처럼 더 일찍 나서면 오히려 졸릴 때, by까지 이어서 괜찮은 첫 시각(그런 때가 없으면 null)
   function leaveBy(r, { from, wake, sleep }) {
-    let by = null, best = null, low = Infinity;
+    let by = null, best = null, low = Infinity, first = null, sleepy = false, after = null;
     for (let t = Math.ceil(from / 30) * 30; t < 1440; t += 30) {
       const s = strain(r, { dep: t, up: t - wake, sleep });
-      if (!s) by = t;
+      if (s) { first = null; sleepy = true; } else { first ??= t; by = t; after = sleepy ? first : null; }
       if (s < low) { low = s; best = t; }
     }
-    return { by, best };
+    return { by, best, after };
   }
 
   // ---- 함께 추천된 곳 중 졸음이 짧은 한 곳 ----

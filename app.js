@@ -568,15 +568,17 @@
   }
   const arriveMin = () => depMin() + route.min + stops.size * REST;
   const leave = () => Engine.leaveBy(backOf($('to').value)[0], { from: home ? homeFrom : arriveMin() + STAY, wake: wakeMin(), sleep });
+  // 졸리지 않게 나설 때를 말로 적는다. 오후 2시쯤 나서면 졸린 길이 있어, 그럴 때는 언제부터인지도 적는다.
+  const leaveWhen = ({ by, after }) => (after === null ? `${oclock(by)}까지` : after === by ? `${oclock(by)}에` : `${oclock(after)}~${after < 720 && by >= 720 ? oclock(by) : oclock(by).replace(/^\S+ /, '')}에`);
   function drawBack() {
     const ready = backOf($('to').value), say = (b, small) => { $('backh').textContent = b; $('backp').textContent = small; $('backp').hidden = !small; };
     drawCal();
     $('back').hidden = !home && (noGo() || !(ready || lost));
     if ($('back').hidden) return;
     if (!ready) { say(SAY.back, '다시 불러오기'); return; }
-    const { by, best } = leave();
-    if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${oclock(by)}까지 나서면 덜 졸려요`);
-    else if (by !== null) say(`돌아올 땐 ${oclock(by)}까지 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
+    const when = leave(), { by, best } = when;
+    if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${leaveWhen(when)} 나서면 덜 졸려요`);
+    else if (by !== null) say(`돌아올 땐 ${leaveWhen(when)} 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
     else if (best !== null) say('오늘 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
     else say('돌아오는 길 보기', '나설 때 다시 열면 그때 시각으로 계산해요');
   }
@@ -586,10 +588,10 @@
   // 담을 시각. 이미 여행지에 있거나 내 위치에서 떠나면 담지 않는다. 오늘 그 시각이 지났으면 내일 떠나는 것으로 본다.
   function calAt() {
     if (!route || noGo() || $('from').value === 'here' || !backOf($('to').value) || (home && !before)) return null;
-    const { by, best } = leave(), t = home ? depMin() : by ?? best, d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    const when = leave(), { by, best } = when, t = home ? depMin() : by ?? best, d = new Date(), now = d.getHours() * 60 + d.getMinutes();
     if (t === null || (t > now && t - EARLY <= now)) return null;
-    const late = by === null || t > by;
-    return { t, day: t > now ? 0 : 1, late, say: late ? '돌아오는 길에 졸리기 쉬워요. 눈 붙일 곳을 정하고 나서세요.' : `${oclock(by)}까지 나서면 덜 졸려요. 운전 시간과 시간대로 어림한 시각이에요.` };
+    const late = by === null || t > by || (home && strain(route) > 0);
+    return { t, day: t > now ? 0 : 1, late, say: late ? '돌아오는 길에 졸리기 쉬워요. 눈 붙일 곳을 정하고 나서세요.' : `${leaveWhen(when)} 나서면 덜 졸려요. 운전 시간과 시간대로 어림한 시각이에요.` };
   }
   function drawCal() {
     const c = calAt();
