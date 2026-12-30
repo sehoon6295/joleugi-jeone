@@ -1,10 +1,50 @@
 /* 폭별 배치. 휴대폰(폭 351~680px)이 기본이고 style.css 에 있다. 이 파일에는 다른 폭에서 달라지는 것만 적는다.
    350px까지      작은 휴대폰: 제목 24px, 고르는 칸 글자 14.5~18px. 여백을 줄여 칸마다 한 줄에 넣는다
-   351~680px      휴대폰: 한 칸. 고르는 칸, 결론, 돌아오는 길, 장면, 그래프 순서. 카카오맵 단추는 화면 아래에 붙는다
-   681~999px      태블릿: 한 칸. 장면 높이 360px. 장면과 그래프를 화면 끝까지 넓히지 않고 모서리를 둥글린다
+   351~680px      휴대폰: 한 칸. 달리는 길 위에 제목을 얹고, 그 아래로 표지판(고르는 칸), 결론, AI 답에서 찾은 것, 돌아오는 길, 그래프 순서. 카카오맵 단추는 화면 아래에 붙는다
+   681~999px      태블릿: 휴대폰과 같은 순서. 장면과 그래프를 화면 끝까지 넓히지 않고 모서리를 둥글린다
    1000px부터     컴퓨터: 왼쪽에서 고르고, 오른쪽에 장면과 그래프를 붙박이로 둔다
    여덟 가지 폭에서 재는 코드는 tools/widths.js 에 있다. */
 
+/* 휴대폰과 태블릿: 첫 화면 맨 위가 달리는 길이다. 제목은 하늘에 얹고, 초록 표지판은 길 끝에 34px 걸친다.
+   data-ride: 달리거나 지도를 볼 때. 제목이 사라지고 길이 화면 위에 붙어, 아래에서 올라온 그래프와 함께 보인다(app.js의 lead). */
+@media (max-width: 999px) {
+  :root { --hero: 312px; --lap: 34px; }
+  main { padding-top: 0; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .show { display: contents; }
+  header { position: relative; z-index: 4; grid-area: 1 / 1; min-height: var(--hero); margin: 0 -20px; padding: 14px 20px 0; color: #14302a; pointer-events: none; transition: opacity .25s; }
+  header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 156px; background: linear-gradient(rgba(226, 242, 246, .96) 50%, rgba(226, 242, 246, 0)); }
+  header a { pointer-events: auto; }
+  header p:not(.home), .home { color: inherit; }
+  .top:has(#stage.night) header { color: #fff; }
+  .top:has(#stage.night) header::before { background: linear-gradient(rgba(15, 23, 42, .9) 42%, rgba(15, 23, 42, 0)); }
+  #stage { grid-area: 1 / 1 / 4; align-self: start; z-index: 1; height: var(--hero); }
+  .views, #play { bottom: calc(var(--lap) + 12px); }
+  html:not([data-ride]) #stage:not(.flat) .now { display: none; }
+  .views button { padding: 0 10px; }
+  .side { position: relative; z-index: 2; grid-area: 2 / 1; display: flex; flex-direction: column; margin-top: calc(0px - var(--lap)); }
+  #trip { order: -2; margin-top: 0; }
+  #note, #sleepmsg, #wakemsg { order: -1; }
+  .road { display: contents; }
+  #say { margin-top: 18px; }
+  #fact, .side > .src { order: 1; }
+  #fact { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+  #back, #cal { order: 2; }
+  .graph { grid-area: 3 / 1; padding-top: 14px; }
+  .graph #both { margin-top: 0; }
+
+  [data-ride] { scroll-padding-top: calc(var(--hero) - var(--lap) + 8px); }
+  [data-ride] header { opacity: 0; }
+  [data-ride] header a { pointer-events: none; }
+  [data-ride] #stage:not(.flat) { position: sticky; top: 0; z-index: 3; height: calc(var(--hero) - var(--lap)); }
+  [data-ride] :is(.views, #play) { bottom: 12px; }
+
+  /* 길 자료를 못 받았거나 입체 장면을 못 쓰는 기기: 제목과 표지판만 차례로 놓는다 */
+  :is([data-fail] .top, .top:has(#stage.flat)) header { min-height: 0; margin: 0; padding: 18px 0 0; color: var(--ink); opacity: 1; }
+  :is([data-fail] .top, .top:has(#stage.flat)) header::before { display: none; }
+  :is([data-fail] .top, .top:has(#stage.flat)) .side { margin-top: 16px; }
+  .top:has(#stage.flat) .show { display: block; grid-area: 3 / 1; margin-top: 20px; }
+}
 @media (max-width: 350px) {
   h1 { font-size: 24px; }
   .field:nth-child(-n+2) select { font-size: 18px; }
@@ -24,11 +64,14 @@
 }
 @media (min-width: 681px) {
   #pick { margin: auto; border-radius: 22px; }
-  #stage { margin: 0; border-radius: 22px; }
+  #stage { margin: 0; }
   #scene { margin-left: 0; margin-right: 0; }
 }
 @media (min-width: 681px) and (max-width: 999px) {
-  #stage { height: 360px; }
+  :root { --hero: 372px; }
+  main { padding-top: 16px; }
+  header { margin: 0; padding: 18px 24px 0; }
+  header::before, #stage { border-radius: 22px 22px 0 0; }
   #go { margin: 10px 0 0; padding: 10px 0; }
 }
 
@@ -37,10 +80,11 @@
   html { scroll-padding-bottom: 24px; }
   main { max-width: 1240px; padding: 30px 32px 56px; }
   .plan { display: grid; grid-template-columns: minmax(360px, 400px) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: 44px; }
-  .plan > * { grid-column: 1; }
+  .top { display: contents; }
+  .plan > *, .top > * { grid-column: 1; }
   .show { grid-column: 2; grid-row: 1 / 7; align-self: start; position: sticky; top: 24px; margin-top: 0; }
   h1 { font-size: 30px; }
-  #stage { height: clamp(320px, calc(100vh - 460px), 460px); }
+  #stage { border-radius: 22px; height: clamp(320px, calc(100vh - 460px), 460px); }
   .near { margin-top: 28px; }
   #go { position: static; margin: 8px 0 0; padding: 0; background: none; box-shadow: none; }
   #mate { margin-top: 24px; }
