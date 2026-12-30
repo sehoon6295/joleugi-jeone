@@ -48,8 +48,17 @@ function makePages({ template, conf, said, data }) {
   // 졸리기 쉬운 시간 막대. 견주는 곳 가운데 가장 긴 시간이 막대 전체다.
   const bar = (s, max) => `<span class="bar">${s.all ? `<i class="drive" style="width:${((100 * s.all) / Math.max(1, max)).toFixed(1)}%"></i>` : ''}</span>`;
   const care = (s) => (s.all ? `졸음 ${dur(s.all)}` : '졸음 없음');
+  // 지난주 답에는 없다가 이번 주에 나온 목적지(api/genrank.js 의 freshPlaces). 졸음 짧은 목적지부터
+  const isNew = (id) => (said.fresh || []).includes(id);
+  // 새로 나온 곳이 없는 주에는 추천이 많이 는 3곳을 대신 보여 준다
+  const change = (ids) => ids.map((id) => {
+    const from = data.places[id] && data.places[id].jeju ? 'jeju' : 'seoul', r = (data.routes[`${from}-${id}`] || [])[0], p = said.places[id];
+    return r && { id, from, n: p.n, was: (said.risen || {})[id], min: r.min, all: Engine.strain(r, WHO), name: data.places[id].name, q: { total: p.total } };
+  }).filter(Boolean), calm = (a, b) => a.all - b.all || a.min - b.min;
+  const newOnes = change(said.fresh || []).sort(calm);
+  const upOnes = newOnes.length ? [] : change(Object.keys(said.risen || {})).sort((a, b) => (b.n - b.was) - (a.n - a.was) || b.n - a.n || calm(a, b)).slice(0, 3).sort(calm);
   const row = (a, s, max) => `
-      <li><a href="?to=${s.id}&amp;from=${s.from}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span>${bar(s, max)}<small>${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a>${said.places[s.id].e ? `<p class="src">${spot(s.id, `GenRank.com ${s.name}`)}</p>` : ''}</li>`;
+      <li><a href="?to=${s.id}&amp;from=${s.from}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span>${bar(s, max)}<small>${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천${isNew(s.id) && a !== s ? ', 이번 주 새로 추천' : upOnes.includes(s) ? `, 지난주 ${s.was}편` : ''}</small></a>${said.places[s.id].e ? `<p class="src">${spot(s.id, `GenRank.com ${s.name}`)}</p>` : ''}</li>`;
   const lead = (a) => {
     const { land, tops, best } = a, worst = land[land.length - 1], top = tops[0];
     if (land.length < 2) return '';
@@ -83,7 +92,7 @@ function makePages({ template, conf, said, data }) {
   const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
     + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
   const homeLine = () => (sleepy ? `
-  <p id="fact">국내 여행지를 물으니 AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 곳을 추천했는데, 그걸 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a></p>
+  <p id="fact">국내 여행지를 물으니 AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 곳을 추천했는데, 그걸 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
@@ -98,6 +107,21 @@ function makePages({ template, conf, said, data }) {
     const care = to.all ? `${kind} 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `${kind} 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}, ${esc(josa(to.name, '은', '는'))} 없어요`;
     return `
   <p id="fact">${both} 서울에서 ${gap}, 오전 10시에 떠나면 ${care}. <a href="#picks">모두 보기</a></p>${factSrc(a, [top.id, to.id])}`;
+  };
+  // 첫 화면: 이번 주에 새로 나온 목적지. 매주 바뀐다
+  const freshList = () => {
+    const show = newOnes.length ? newOnes : upOnes;
+    if (!show.length) return '';
+    const [, bm, bd] = said.before.split('-').map(Number), near = newOnes.length ? said.fresh.filter((id) => data.places[id] && !newOnes.some((s) => s.id === id)).map((id) => data.places[id].name) : [];
+    return `
+  <section id="fresh">
+    <h2>${newOnes.length ? '이번 주에 새로 나온 목적지' : '지난주보다 추천이 는 목적지'}</h2>
+    <p>${newOnes.length ? `지난주(${bm}월 ${bd}일) AI 답에는 없다가, 이번 주 답 2편 이상이 추천한 곳입니다.` : `지난주(${bm}월 ${bd}일)보다 같은 질문의 AI 답 2편 이상이 더 추천한 곳 중 많이 는 ${show.length}곳입니다.`}${near.length ? ` ${esc(josa(near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
+    <ul class="list">${show.map((s) => row(s, s, Math.max(...show.map((x) => x.all)))).join('')}
+    </ul>
+    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 같은 질문 ${asks.length}개의 답을 두 주 견줬습니다. ${week}</p>
+  </section>
+  `;
   };
   // 첫 화면 아래쪽: 질문마다 가는 시간이 비슷한 곳끼리 견준다. 매주 새 답으로 다시 센다.
   const facts = () => {
@@ -152,6 +176,7 @@ function makePages({ template, conf, said, data }) {
   const out = {};
   let home = head(template, '졸기 전에: 가는 길 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
+  home = put(home, 'fresh', freshList());
   home = put(home, 'asks', facts());
   const start = startOf({ asks, said, data });
   home = link(goal(say(home, start, 'seoul'), start), said.places[start].slug, start).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
@@ -177,7 +202,7 @@ function makePages({ template, conf, said, data }) {
     <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수의 출처: ${source(a)}, ${week}</p>
   </section>
   `);
-    h = put(h, 'asks', askList(a));
+    h = put(put(h, 'fresh', ''), 'asks', askList(a));
     out[`q/${a.file}.html`] = goal(say(h, first.id, first.from), first.id);
   }
   if (conf.site) out['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', ...asks.map((a) => `q/${a.file}.html`)].map((p) => `  <url><loc>${esc(site + p)}</loc><lastmod>${said.week}</lastmod></url>`).join('\n')}\n</urlset>\n`;

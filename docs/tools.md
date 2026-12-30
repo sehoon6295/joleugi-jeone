@@ -14,7 +14,7 @@
 node api/genrank.js
 ```
 
-- `GET /api/v2/runs`: 측정이 끝난 가장 최근 주를 찾습니다.
+- `GET /api/v2/runs`: 측정이 끝난 가장 최근 주와 그 앞 주를 찾습니다. 두 주의 답을 견줘 새로 나온 목적지를 셉니다.
 - `GET /api/v2/questions/{slug}/results?week=`: 국내 여행 질문 7개의 답에서 추천한 장소(`entities`)를 세고, 한 답에 어떤 장소들이 함께 나왔는지 묶고, 답 원문에서 졸음을 말한 답을 셉니다.
 
 여행지의 이름, 입구 좌표, 뺀 곳과 이유는 `tools/places.json`에 있습니다. 배를 타야 하는 섬, 넓은 지역 이름, 여러 곳에 흩어진 유산은 뺐고, 옆에 붙은 곳은 하나로 묶었습니다. 목록에 없는 이름을 답 2편 이상이 추천하면 스크립트가 알려 줍니다. 좌표를 넣고 `build()`로 길을 다시 계산해야 목록에 나옵니다.
@@ -29,7 +29,7 @@ GenRank는 일요일에 답을 새로 잽니다. `.github/workflows/weekly.yml`�
 
 ## 질문별 페이지 다시 만들기
 
-AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `pages()`를 부릅니다. `index.html`을 틀로 써서 `q/*.html`과 첫 화면의 질문 목록을 다시 씁니다. Node.js가 있으면 `node tools/pages-node.cjs`로도 됩니다. `index.html`에서 `<!--top-->`, `<!--fact-->`, `<!--picks-->`, `<!--asks-->`, `<!--share-->` 사이와 제목, 설명은 이 도구가 채웁니다. 목록의 시간은 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다.
+AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `pages()`를 부릅니다. `index.html`을 틀로 써서 `q/*.html`과 첫 화면의 질문 목록을 다시 씁니다. Node.js가 있으면 `node tools/pages-node.cjs`로도 됩니다. `index.html`에서 `<!--top-->`, `<!--fact-->`, `<!--picks-->`, `<!--fresh-->`, `<!--asks-->`, `<!--share-->` 사이와 제목, 설명은 이 도구가 채웁니다. 목록의 시간은 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다.
 
 ## 폭별로 화면 재기
 

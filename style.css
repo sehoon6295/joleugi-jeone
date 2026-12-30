@@ -243,11 +243,11 @@ i.drive { background: var(--drive); }
 #fact b { color: var(--ink); font-weight: 700; }
 #fact a { color: var(--ink); font-weight: 600; white-space: nowrap; }
 
-#picks, #asks { margin-top: 52px; }
+#picks, #fresh, #asks { margin-top: 52px; }
 #ai { margin-top: 44px; }
-:is(#picks, #asks) h2 { font-size: 22px; }
-:is(#picks, #asks) > p { margin-top: 4px; color: var(--soft); font-size: 15px; }
-:is(#picks, #asks) > .src { margin-top: 12px; font-size: 13px; }
+:is(#picks, #fresh, #asks) h2 { font-size: 22px; }
+:is(#picks, #fresh, #asks) > p { margin-top: 4px; color: var(--soft); font-size: 15px; }
+:is(#picks, #fresh, #asks) > .src { margin-top: 12px; font-size: 13px; }
 /* 질문별 비교 */
 .pairs { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
 .pairs li { display: flex; flex-direction: column; padding: 16px 18px 13px; border-radius: 18px; background: var(--panel); }
@@ -257,7 +257,7 @@ i.drive { background: var(--drive); }
 .pairs .src { margin-top: auto; padding-top: 12px; }
 .pairs p:not(.src) { margin-top: 0; font-size: 14px; color: var(--soft); }
 #asks h3.more { margin-top: 26px; font-size: 16px; }
-:is(#picks, #asks) .list .src { margin-top: -8px; padding: 0 42px 13px 18px; }
+:is(#picks, #fresh, #asks) .list .src { margin-top: -8px; padding: 0 42px 13px 18px; }
 #ai p:not(.src) { margin-top: 4px; }
 #ai .src { margin-top: 8px; }
 

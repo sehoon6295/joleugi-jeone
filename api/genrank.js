@@ -1,6 +1,6 @@
 // GenRank.com API를 불러 이번 주 AI 답을 받고, 앱이 읽는 data/genrank.json 을 만든다.
-//   GET /api/v2/runs                       측정이 끝난 가장 최근 주
-//   GET /api/v2/questions/{slug}/results   국내 여행 질문 7개의 답 원문과 추천한 장소
+//   GET /api/v2/runs                       측정이 끝난 가장 최근 주와 그 앞 주
+//   GET /api/v2/questions/{slug}/results   국내 여행 질문 7개의 답 원문과 추천한 장소. 두 주를 받아 새로 나온 목적지를 찾는다
 // 실행: GENRANK_API_KEY=... node api/genrank.js  (.env 파일에 적어 두어도 된다. 키는 출력하지 않는다)
 // 매주 월요일과 수요일에 .github/workflows/weekly.yml 이 돌린다.
 // 받은 응답은 .cache/genrank/<주>/ 에 두어 같은 주를 두 번 받지 않는다. 답 원문이라 저장소에는 올리지 않는다.
@@ -24,10 +24,24 @@ async function callApi(path, key, pause = 2200) {
   }
 }
 
-const latestWeek = (runs) => runs.filter((r) => r.status === 'completed').map((r) => String(r.week_start).slice(0, 10)).sort().pop();
+// 측정이 끝난 주. 오래된 주부터
+const doneWeeks = (runs) => [...new Set(runs.filter((r) => r.status === 'completed').map((r) => String(r.week_start).slice(0, 10)))].sort();
+
+// 지난주 답에는 없다가 이번 주에 나온 목적지. 이름만 다르게 뽑힌 곳을 새롭다고 하지 않게, 지난주 답 본문에 이름이 나온 곳도 뺀다.
+// 새로 나온 곳이 없는 주에는 추천이 는 곳을 보여 주게, 지난주보다 답 2편 이상 더 추천한 곳과 지난주 답의 수도 남긴다.
+function freshPlaces(conf, places, past) {
+  const ids = Object.keys(places), risen = {};
+  const told = (slug) => past[slug].responses.filter((a) => a.status === 'ok' && a.response_text), answers = Object.keys(conf.questions).flatMap(told);
+  const named = new Set(answers.flatMap((a) => (a.entities || []).map((e) => e.slug))), text = answers.map((a) => a.response_text).join('\n').replace(/\s/g, '');
+  for (const id of ids) {
+    const was = told(places[id].slug).filter((a) => (a.entities || []).some((e) => conf.places[id].e.includes(e.slug))).length;
+    if (places[id].n - was >= 2) risen[id] = was;
+  }
+  return { fresh: ids.filter((id) => !conf.places[id].e.some((e) => named.has(e) || text.includes(e.replace(/-/g, '')))), risen };
+}
 
 // 답을 센다. results 는 질문 slug 마다 /questions/{slug}/results 의 응답이다.
-function countAnswers(conf, week, results) {
+function countAnswers(conf, week, results, before) {
   const words = { total: 0, drowsy: 0, sick: 0, ship: 0 }, seen = {}, sum = {}, found = {}, asked = {}, notes = [];
   const has = (pattern, text) => new RegExp(pattern, 'i').test(text);
   for (const [slug, group] of Object.entries(conf.questions)) {
@@ -78,7 +92,8 @@ function countAnswers(conf, week, results) {
   const known = new Set([...Object.values(conf.places).flatMap((p) => p.e), ...Object.values(conf.skip).flat()]);
   const fresh = Object.keys(seen).filter((e) => seen[e] >= 2 && !known.has(e)).sort();
   if (fresh.length) notes.push(`new names, not in places.json yet: ${fresh.join(', ')}`);
-  return { data: { week, by: 'api', words, places, questions }, notes };
+  const news = before ? { before: before.week, ...freshPlaces(conf, places, before.results) } : {};
+  return { data: { week, by: 'api', words, places, questions, ...news }, notes };
 }
 
 async function main() {
@@ -89,18 +104,24 @@ async function main() {
   if (!key) throw new Error('GENRANK_API_KEY is empty. Put it in the .env file.');
   const conf = JSON.parse(read('tools/places.json'));
 
-  const week = latestWeek((await callApi('/runs?language=ko&scope=national&weeks=4', key)).runs);
+  const weeks = doneWeeks((await callApi('/runs?language=ko&scope=national&weeks=4', key)).runs), week = weeks.pop(), last = weeks.pop();
   if (!week) throw new Error('No completed week yet.');
-  const dir = path.join(root, '.cache', 'genrank', week), results = {};
-  fs.mkdirSync(dir, { recursive: true });
-  for (const slug of Object.keys(conf.questions)) {
-    const file = path.join(dir, `${slug}.json`);
-    if (fs.existsSync(file)) { results[slug] = JSON.parse(fs.readFileSync(file, 'utf8')); continue; }
-    results[slug] = await callApi(`/questions/${slug}/results?language=ko&week=${week}`, key);
-    fs.writeFileSync(file, JSON.stringify(results[slug]));
-  }
+  const answersOf = async (w) => {
+    const dir = path.join(root, '.cache', 'genrank', w), results = {};
+    fs.mkdirSync(dir, { recursive: true });
+    for (const slug of Object.keys(conf.questions)) {
+      const file = path.join(dir, `${slug}.json`);
+      if (fs.existsSync(file)) { results[slug] = JSON.parse(fs.readFileSync(file, 'utf8')); continue; }
+      results[slug] = await callApi(`/questions/${slug}/results?language=ko&week=${w}`, key);
+      fs.writeFileSync(file, JSON.stringify(results[slug]));
+    }
+    return results;
+  };
+  const results = await answersOf(week);
+  // 앞 주를 못 받아도 이번 주 자료는 만든다. 새로 나온 목적지만 빠진다
+  const before = last && await answersOf(last).then((r) => ({ week: last, results: r })).catch((e) => { console.log(`note: no answers for ${last} (${e.message})`); });
 
-  const { data, notes } = countAnswers(conf, week, results), out = path.join(root, 'data', 'genrank.json');
+  const { data, notes } = countAnswers(conf, week, results, before), out = path.join(root, 'data', 'genrank.json');
   fs.writeFileSync(`${out}.tmp`, JSON.stringify(data));
   fs.renameSync(`${out}.tmp`, out);
   for (const n of notes) console.log(process.env.GITHUB_ACTIONS ? `::warning::${n}` : n);

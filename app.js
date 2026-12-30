@@ -685,11 +685,11 @@
   }
 
   // ---- 지난번에 고른 값 ----
-  // 출발 도시, 여행지, 수면 시간을 이 브라우저에 남긴다. 카카오맵을 열고 떠난 날에는 도착할 시각과 일어난 시각도 남겨,
+  // 출발 도시, 여행지, 수면 시간, 본 AI 답의 주를 이 브라우저에 남긴다. 카카오맵을 열고 떠난 날에는 도착할 시각과 일어난 시각도 남겨,
   // 그날 도착한 뒤에 다시 열면 돌아오는 길을 먼저 보여 준다. 내 위치는 남기지 않는다.
   const KEEP = 'joleugi-jeone';
-  let trip = null;
-  function keep() { try { localStorage.setItem(KEEP, JSON.stringify({ from: lastFrom, to: $('to').value, sleep, trip })); } catch (e) { /* 저장을 막아 둔 브라우저 */ } }
+  let trip = null, seenWeek = null;
+  function keep() { try { localStorage.setItem(KEEP, JSON.stringify({ from: lastFrom, to: $('to').value, sleep, trip, week: said ? said.week : seenWeek })); } catch (e) { /* 저장을 막아 둔 브라우저 */ } }
   function remember(day) {
     trip = { day: day.toDateString(), from: lastFrom, to: $('to').value, arrive: home ? homeFrom - STAY : arriveMin(), wake: wakeMin() };
     keep();
@@ -862,7 +862,7 @@
         const bar = known && put('span', 'bar', '');
         if (bar && x.s) { const i = document.createElement('i'); i.className = 'drive'; i.style.width = `${(100 * x.s) / max}%`; bar.append(i); }
       }
-      put('small', '', [near ? `직선거리 ${x.km}km` : x.r && dur(x.r.min), x.ai && `AI 답 ${x.ai.total}편 중 ${x.ai.n}편 추천`].filter(Boolean).join(', '));
+      put('small', '', [near ? `직선거리 ${x.km}km` : x.r && dur(x.r.min), x.ai && `AI 답 ${x.ai.total}편 중 ${x.ai.n}편 추천`, x.ai && (said.fresh || []).includes(x.id) && '이번 주 새로 추천'].filter(Boolean).join(', '));
       b.onclick = () => { $('pick').close(); if (x.id !== now) { cameFrom = null; $('to').value = x.id; choose(false); } };
       li.append(b);
       return li;
@@ -906,7 +906,7 @@
     clearTimeout(slow);
     $('aire').onclick = askAgain;
     const old = kept();
-    if (old) { lastFrom = old.from; sleep = old.sleep; trip = old.trip || null; }
+    if (old) { lastFrom = old.from; sleep = old.sleep; trip = old.trip || null; seenWeek = old.week || null; }
     $('sleep').replaceChildren(...Array.from({ length: FULL + 1 }, (_, h) => new Option(`${h}시간${h === FULL ? ' 이상' : ''}`, h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
@@ -914,7 +914,7 @@
     const ask = new URLSearchParams(location.search);
     // 질문 페이지(#picks)는 그 질문의 여행지를, 첫 화면은 지난번에 고른 여행지를 연다
     open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
-    document.querySelectorAll('#fact a[data-to], #picks a[data-to]').forEach((a) => {
+    document.querySelectorAll('#picks a[data-to], #fresh a[data-to]').forEach((a) => {
       a.onclick = (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
@@ -976,7 +976,12 @@
     $('scene').addEventListener('pointerdown', drag);
     $('scene').addEventListener('pointermove', drag);
     pickRoute(0);
-    if (old) note('지난번 값이에요. 오늘 잔 시간으로 바꿔 주세요.');
+    if (old) {
+      // 지난번에 본 뒤로 새 주의 답이 나왔으면 새 목적지가 있다고 알린다
+      const same = $('from').value === old.from && $('to').value === old.to, news = said && seenWeek && seenWeek !== said.week ? document.querySelectorAll('#fresh a[data-to]').length : 0;
+      note(`${same ? `지난번에 고른 ${placeName()} 길이에요.` : '수면 시간은 지난번 값이에요.'} ${news ? (said.fresh.length ? `새 목적지도 ${news}곳 나왔어요.` : `추천이 는 목적지도 ${news}곳 있어요.`) : '오늘 잔 시간으로 바꿔 주세요.'}`);
+      if (said && !$('picks')) try { localStorage.setItem(KEEP, JSON.stringify({ ...old, week: said.week })); } catch (e) { /* 저장을 막아 둔 브라우저 */ }
+    }
     // 캘린더 알림(?back=1)으로 열었거나, 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다
     const from = $('from').value, to = $('to').value, rung = ask.get('back') === '1' && ask.get('to') === to;
     const gone = trip && trip.day === now.toDateString() && from === trip.from && to === trip.to;

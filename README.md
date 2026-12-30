@@ -4,11 +4,12 @@
 
 - **그냥 가면 어떻게 되는지 겪어 봅니다.** 눈 붙이지 않고 달리면 졸린 구간에서 눈꺼풀이 감기고, 차가 차로를 벗어나 사고가 납니다. 쉼터를 담으면 같은 길을 무사히 갑니다. 경고하려고 꾸민 장면입니다.
 - **돌아올 때 다시 엽니다.** 몇 시까지 나서면 덜 졸린지 알려 주고, 캘린더에 담으면 30분 전에 알림이 옵니다. 알림의 주소를 누르면 집으로 가는 길이 바로 열립니다.
+- **매주 새 목적지가 나옵니다.** 지난주 AI 답에는 없다가 이번 주에 나온 목적지를 첫 화면에서 가는 길의 졸음과 함께 보여 줍니다. 2026년 12월 27일 주에는 태기산, 순천만습지, 부산 해동용궁사, 치악산 구룡 야영장입니다. 다시 열면 지난번에 고른 길에서 시작합니다.
 - **AI 답 42편 중 37편이 서울에서 가는 길에 졸리기 쉬운 곳을 추천했는데, 그걸 말한 답은 0편입니다**(2026년 12월 27일 주, 오전 10시 출발, 7시간 이상 수면). 졸음을 따로 묻지는 않았습니다.
 
 **바로 쓰기: https://sehoon6295.github.io/joleugi-jeone/** (설치와 로그인 없음)
 
-GenRank.com API를 부르는 코드는 [`api/genrank.js`](api/genrank.js) 하나입니다([어디에 쓰는지](#쓴-genrankcom-api)).
+GenRank.com API를 부르는 코드는 [`api/genrank.js`](api/genrank.js) 하나입니다([어디에 쓰는지](#쓴-genrankcom-api)). 페이지 8개의 제목, 설명, 공유 그림은 [`tools/pages.js`](tools/pages.js)의 `head`가 저마다 다르게 답니다([페이지별 목록](#질문마다-다른-주소)).
 
 GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작입니다.
 
@@ -20,7 +21,7 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작입니다.
 
 네 장 모두 2026년 12월 30일에 실제 아이폰에서 찍었습니다. 서울에서 설악산, 오전 7시에 일어나 오후 1시 출발, 수면 7시간 이상일 때입니다.
 
-화면 크기에 따라 배치를 셋으로 나눴습니다. 휴대폰 화면과 색, 크기는 [`style.css`](style.css)에, 태블릿과 컴퓨터에서 달라지는 배치는 [`layout.css`](layout.css)에 있습니다.
+화면 크기에 따라 배치를 셋으로 나눴습니다. 휴대폰 화면과 색, 크기는 [`style.css`](style.css)에, 태블릿과 컴퓨터에서 달라지는 배치는 [`layout.css`](layout.css)에 있습니다. 배포할 때 `layout.css`는 첫 HTML 안에 넣습니다.
 
 | | 휴대폰(680px까지) | 태블릿(681~999px) | 컴퓨터(1000px부터) | 까닭 |
 |---|---|---|---|---|
@@ -29,6 +30,27 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작입니다.
 | 쉼터 고르기 | 그래프 바로 아래에서 옆으로 넘기는 카드 | 휴대폰과 같음 | 왼쪽 칸의 세로 목록 | 쉼터를 담으면 졸음 선이 내려가는 것을 화면을 옮기지 않고 봅니다 |
 | 목적지 고르기 | 아래에서 올라오는 창 | 가운데 창 | 가운데 창 | 휴대폰에서는 엄지가 닿는 아래쪽에 목록을 둡니다 |
 | 카카오맵 단추 | 화면 아래에 늘 붙음 | 화면 아래에 늘 붙음 | 쉼터 목록 아래 제자리 | 한 칸일 때는 화면이 길어서, 어디까지 내려도 바로 출발할 수 있게 합니다 |
+
+배치를 나누는 코드에서 뼈대만 옮기면 이렇습니다.
+
+```css
+/* 휴대폰과 태블릿: 쉼터를 그래프 바로 아래에서 옆으로 넘기는 카드로 */
+@media (max-width: 999px) {
+  .plan { display: flex; flex-direction: column; }
+  #stage { height: 224px; margin-top: 20px; }
+  #rests { order: 1; display: flex; gap: 8px; overflow-x: auto; }
+}
+/* 태블릿: 달리는 장면을 키우고 양옆에 여백 */
+@media (min-width: 681px) and (max-width: 999px) {
+  #stage { height: 360px; margin-top: 20px; }
+}
+/* 컴퓨터: 왼쪽에서 고르고 결론을 읽고, 오른쪽에서 길을 본다 */
+@media (min-width: 1000px) {
+  .plan { display: grid; grid-template-columns: minmax(360px, 400px) minmax(0, 1fr); column-gap: 44px; }
+  .show { grid-column: 2; position: sticky; top: 24px; }
+  #stage { height: clamp(320px, calc(100vh - 460px), 460px); }
+}
+```
 
 색은 고속도로에서 보는 것에서 가져왔습니다.
 
@@ -59,12 +81,35 @@ node tools/pages-node.cjs
 
 | API 경로 | 받는 것 | 화면에서 쓰는 곳 |
 |---|---|---|
-| `GET /api/v2/runs` | 측정이 끝난 가장 최근 주 | 자료 옆의 "2026년 12월 27일 주 측정" |
-| `GET /api/v2/questions/{slug}/results` | 국내 여행 질문 7개의 답 원문과 추천한 장소 | 목적지 목록, "AI 답 6편 중 4편 추천", "설악산 대신 오대산은 어때요?", 졸음을 말한 답의 수, 장소와 질문의 GenRank 링크 |
+| `GET /api/v2/runs` | 측정이 끝난 가장 최근 주와 그 앞 주 | 자료 옆의 "2026년 12월 27일 주 측정" |
+| `GET /api/v2/questions/{slug}/results` | 국내 여행 질문 7개의 답 원문과 추천한 장소 | 목적지 목록, "AI 답 6편 중 4편 추천", "설악산 대신 오대산은 어때요?", 졸음을 말한 답의 수, 두 주를 견준 "이번 주에 새로 나온 목적지", 장소와 질문의 GenRank 링크 |
 
 - **갱신:** [`weekly.yml`](.github/workflows/weekly.yml)이 월요일과 수요일 오전 9시 17분에 새 주가 있는지 보고, 있으면 답을 받아 페이지와 공유 그림을 다시 만들어 배포합니다.
 - **실패:** 받지 못하면 지난주 자료를 그대로 쓰고, 화면에는 그 자료의 측정 주가 나옵니다.
 - **키:** 깃허브 비밀값 `GENRANK_API_KEY`에만 둡니다. 답 원문은 저장소에 올리지 않습니다.
+
+## 질문마다 다른 주소
+
+주소마다 제목, 설명, 공유 그림(`og:image`)을 따로 답니다. [`tools/pages.js`](tools/pages.js)의 `head`가 쓰고, 글은 첫 HTML에 들어 있어 스크립트 없이도 읽힙니다.
+
+| 주소 | 제목(`<title>`) | 공유 그림 |
+|---|---|---|
+| [/](https://sehoon6295.github.io/joleugi-jeone/) | 졸기 전에: 가는 길 어디서 졸릴까 | [home.png](og/home.png) |
+| [/q/attractions.html](https://sehoon6295.github.io/joleugi-jeone/q/attractions.html) | 관광 명소 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [attractions.png](og/attractions.png) |
+| [/q/autumn-mountains.html](https://sehoon6295.github.io/joleugi-jeone/q/autumn-mountains.html) | 단풍 산 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [autumn-mountains.png](og/autumn-mountains.png) |
+| [/q/beaches.html](https://sehoon6295.github.io/joleugi-jeone/q/beaches.html) | 바닷가 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [beaches.png](og/beaches.png) |
+| [/q/campgrounds.html](https://sehoon6295.github.io/joleugi-jeone/q/campgrounds.html) | 국립공원 야영장 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [campgrounds.png](og/campgrounds.png) |
+| [/q/islands.html](https://sehoon6295.github.io/joleugi-jeone/q/islands.html) | 섬 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [islands.png](og/islands.png) |
+| [/q/snow-mountains.html](https://sehoon6295.github.io/joleugi-jeone/q/snow-mountains.html) | 눈꽃 산 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [snow-mountains.png](og/snow-mountains.png) |
+| [/q/world-heritage.html](https://sehoon6295.github.io/joleugi-jeone/q/world-heritage.html) | 세계유산 가는 길, 얼마나 졸릴까 \| 졸기 전에 | [world-heritage.png](og/world-heritage.png) |
+
+단풍 산 페이지의 실제 태그입니다.
+
+```html
+<title>단풍 산 가는 길, 얼마나 졸릴까 | 졸기 전에</title>
+<meta name="description" content="“단풍 구경하기 좋은 산 추천해 줘”에 AI가 추천한 곳까지 가는 길. AI가 가장 많이 추천한 곳은 설악산과 내장산이지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 오대산입니다. 졸리기 쉬운 시간이 설악산은 21분, 오대산은 없습니다.">
+<meta property="og:image" content="https://sehoon6295.github.io/joleugi-jeone/og/autumn-mountains.png?v=2026-12-27">
+```
 
 ## 안 될 때 화면에 뜨는 말
 
@@ -79,6 +124,7 @@ node tools/pages-node.cjs
 | 졸린 길에 휴게소가 없음 | 이 길에서는 휴게소를 찾지 못했어요. 떠나기 전에 눈 붙이고 가세요. | 떠나기 전에 자기 |
 | 위치를 꺼 둠 | 위치 사용이 꺼져 있어요. | 허용하거나 도시 고르기 |
 | 길찾기 서버가 붐빔 | 길찾기 서버가 붐벼요. 잠시 뒤 다시 해 주세요. | 도시 고르기 |
+
 ## 화면 크기별로 잰 값
 
 2026년 12월 30일에 컴퓨터의 크롬에서 화면 크기를 바꿔 가며 첫 화면을 재었습니다. 재는 코드는 [`tools/widths.js`](tools/widths.js)입니다. 실제 휴대폰으로 잰 값은 아닙니다. 여덟 크기 모두 가장 낮은 단추와 고르는 칸이 44px, 가장 작은 글자가 12.5px입니다. 국립공원 야영장 페이지와 돌아오는 길 화면도 같습니다.
@@ -94,33 +140,11 @@ node tools/pages-node.cjs
 | 768×1024 | 한 칸, 넓은 장면 | 27px | 395px | 473px | 1055px | 0개 |
 | 1280×800 | 두 칸 | 30px | 434px | 512px | 370px(오른쪽) | 0개 |
 
-## 질문마다 다른 주소
-
-주소마다 제목, 설명, 공유 그림(`og:image`)을 따로 답니다. [`tools/pages.js`](tools/pages.js)의 `head`가 쓰고, 글은 첫 HTML에 들어 있어 스크립트 없이도 읽힙니다.
-
-| 주소 | 제목(`<title>`) |
-|---|---|
-| [/](https://sehoon6295.github.io/joleugi-jeone/) | 졸기 전에: 가는 길 어디서 졸릴까 |
-| [/q/attractions.html](https://sehoon6295.github.io/joleugi-jeone/q/attractions.html) | 관광 명소 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/autumn-mountains.html](https://sehoon6295.github.io/joleugi-jeone/q/autumn-mountains.html) | 단풍 산 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/beaches.html](https://sehoon6295.github.io/joleugi-jeone/q/beaches.html) | 바닷가 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/campgrounds.html](https://sehoon6295.github.io/joleugi-jeone/q/campgrounds.html) | 국립공원 야영장 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/islands.html](https://sehoon6295.github.io/joleugi-jeone/q/islands.html) | 섬 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/snow-mountains.html](https://sehoon6295.github.io/joleugi-jeone/q/snow-mountains.html) | 눈꽃 산 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-| [/q/world-heritage.html](https://sehoon6295.github.io/joleugi-jeone/q/world-heritage.html) | 세계유산 가는 길, 얼마나 졸릴까 \| 졸기 전에 |
-
-단풍 산 페이지의 실제 태그입니다.
-
-```html
-<title>단풍 산 가는 길, 얼마나 졸릴까 | 졸기 전에</title>
-<meta name="description" content="“단풍 구경하기 좋은 산 추천해 줘”에 AI가 추천한 곳까지 가는 길. AI가 가장 많이 추천한 곳은 설악산과 내장산이지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 오대산입니다. 졸리기 쉬운 시간이 설악산은 21분, 오대산은 없습니다.">
-<meta property="og:image" content="https://sehoon6295.github.io/joleugi-jeone/og/autumn-mountains.png?v=2026-12-27">
-```
-
 ## 하는 일
 
 - 여행지 목록은 이번 주 AI 답이 추천한 곳입니다. GenRank의 국내 여행 질문 7개에서 답 2편 이상이 추천한 곳을 질문별로 묶고, 고른 출발 시각과 수면 시간으로 계산해 졸음 짧은 목적지부터 보여 줍니다.
 - 출발지, 여행지, 출발 시각을 고르면 졸음 선을 그래프로 그립니다. 그 아래 도로에서 자동차를 끌면 선 위의 점이 함께 움직입니다.
+- **새로 나온 목적지:** 같은 질문 7개의 답을 지난주와 견줍니다. 지난주 답의 추천 목록에도 본문에도 없던 곳만 새로 나왔다고 합니다(`api/genrank.js`의 `freshPlaces`). 새로 나온 곳이 없는 주에는 추천이 많이 는 3곳을 보여 줍니다. 길을 계산해 둔 여행지끼리만 견줍니다.
 - **돌아오는 길:** 결론 아래에 "돌아올 땐 오후 6시까지 나서면 덜 졸려요"처럼 한 줄로 알립니다. 여행지에서 돌아오는 길을 따로 받아 가는 길과 같은 방법으로 계산하고, 도착하고 1시간 뒤부터 밤 12시 전까지 30분마다 나서 보아 졸리기 쉬운 구간이 없는 가장 늦은 시각을 고릅니다(`engine.js`의 `leaveBy`). 더 일찍 나서면 오히려 졸린 길은 "오후 3시~6시에"처럼 언제부터인지도 적습니다. 언제 나서도 졸리기 쉬우면 눈 붙이고 오라고 합니다. 누르면 표지판의 화살표가 뒤집히고 그래프, 쉼터, 지도, 카카오맵이 모두 돌아오는 길로 바뀝니다. 카카오맵을 열고 떠난 날에는 도착할 시각을 기억해 두었다가, 그 뒤에 다시 열면 지금 나서는 것으로 돌아오는 길을 먼저 보여 줍니다.
 - **캘린더에 담기:** 나설 시각 30분 전에 알림이 울리는 일정 파일(`.ics`)을 브라우저 안에서 만듭니다(`app.js`의 `calFile`). 일정에 적힌 주소를 누르면 그때 시각으로 계산한 돌아오는 길이 열립니다. 오늘 그 시각이 이미 지났으면 내일로 담습니다. 내 위치에서 출발할 때는 나오지 않습니다. 캘린더 앱에 따라 알림 시각을 그 앱의 기본값으로 바꿀 수 있습니다.
 - 입체 장면 세 개가 그래프와 함께 움직입니다. **달리는 길**은 많이 꺾이는 구간에서 굽고 기울며, 졸린 구간에서 눈꺼풀이 내려옵니다. 고속도로는 넓고 다른 차가 다니며, 산길은 좁고 비탈이 붙습니다. **지도**는 실제 땅 높이 위에 길과 조심할 구간을 그립니다. **도착지**는 여행지의 실제 땅 모양과 바다, 숲, 길, 건물 자리를 보여 줍니다.
@@ -132,7 +156,7 @@ node tools/pages-node.cjs
 - 첫 화면 맨 위에는 자료를 이어 찾은 사실을 적습니다. 2026년 12월 27일 주에는 AI 답 42편 중 37편이 서울에서 가는 길에 졸리기 쉬운 곳을 하나 이상 추천했고(추천지로 세면 42곳 중 29곳. 오전 7시에 일어나 10시에 출발, 7시간 이상 수면, 졸리기 쉬운 시간 5분 이상), 답 42편 중 졸음을 말한 답은 없었습니다. 졸음을 따로 묻지는 않았습니다. 매주 새 답으로 다시 셉니다(`tools/pages.js`의 `homeLine`).
 - 고른 휴게소와 졸음쉼터를 경유지로 담아 카카오맵 길찾기를 엽니다. 키는 필요 없고 경유지는 5곳까지 담깁니다. 카카오맵은 그때 교통 상황으로 길을 다시 잡으므로 앱의 길과 다를 수 있습니다.
 - 내 위치에서 출발하는 길도 계산합니다. 위치는 약 100m 단위로 줄여 길찾기 서버에 보냅니다.
-- 고른 출발 도시, 여행지, 수면 시간은 이 브라우저(`localStorage`)에만 남겨 다음에 그대로 엽니다. 카카오맵을 열거나 캘린더에 담으면 도착할 시각과 일어난 시각도 남깁니다. 내 위치는 남기지 않습니다. 질문별 페이지는 그 질문의 여행지를 엽니다.
+- 고른 출발 도시, 여행지, 수면 시간, 본 AI 답의 주는 이 브라우저(`localStorage`)에만 남겨 다음에 그대로 엽니다. 그 사이 새 주의 답이 나왔으면 새 목적지가 몇 곳인지 알립니다. 카카오맵을 열거나 캘린더에 담으면 도착할 시각과 일어난 시각도 남깁니다. 내 위치는 남기지 않습니다. 질문별 페이지는 그 질문의 여행지를 엽니다.
 
 - 장소의 추천 수나 졸음을 적은 곳에는 그 장소의 GenRank 페이지(예: https://www.genrank.com/ko-kr/e/설악산)와 질문 원문으로 가는 링크를 둡니다. 첫 화면 아래 질문 목록에서는 "GenRank.com 원문"으로 짧게 적습니다. 여행지 고르기 창에는 질문 링크만 두고, 고른 장소의 링크는 아래 "AI 답에는 없던 말"에 나옵니다. 장소 주소는 API 응답의 `entities.slug`에서 옵니다.
 

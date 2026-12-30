@@ -37,9 +37,11 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css layout.css app.js engine.js scene.js sitemap.xml q og data _site/
+          # 화면 크기별 배치(layout.css)는 첫 HTML에 바로 넣는다. 받을 파일이 하나 준다
+          perl -0pi -e 'BEGIN { local $/; open F, "layout.css" or die; $css = <F> } s{<link rel="stylesheet" href="(?:\.\./)?layout\.css">}{<style>\n$css</style>} or die "no layout link in $ARGV\n"' _site/index.html _site/q/*.html
           # 브라우저가 10분쯤 기억하는 옛 파일이 새 화면과 섞이지 않게, 올릴 때마다 주소에 커밋 번호를 붙인다
           v=$(git rev-parse --short HEAD)
-          sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|layout\.css|engine\.js|app\.js))\"#\1=\"\2?v=$v\"#g" _site/index.html _site/q/*.html
+          sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|engine\.js|app\.js))\"#\1=\"\2?v=$v\"#g" _site/index.html _site/q/*.html
           sed -i "s#import('./scene.js')#import('./scene.js?v=$v')#" _site/app.js
 
       - uses: actions/configure-pages@v5
