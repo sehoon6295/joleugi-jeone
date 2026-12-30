@@ -224,7 +224,8 @@
   // 눈 붙일 곳끼리는 60분 이상 떼고, 도착까지 30분이 안 남은 곳은 고르지 않는다. 60분, 5분, 30분은 앱이 정했다.
   const GAP = 60, VIA = 5, TAIL = 30, WORTH = 5;
   const score = (r, who, at) => total(long(drowsy(r, { ...who, at: new Set(at) }), drowsyCut, 5));
-  function choose(r, who, picked, tail) {
+  // one이면 줄어드는 시간이 5분이 안 돼도 가장 나은 한 곳을 고른다.
+  function choose(r, who, picked, tail, one = false) {
     const all = r.rests.map((x) => x[0]).filter((x) => x >= 20 && r.min - x >= tail);
     const free = (set) => all.filter((x) => [...picked, ...set].every((t) => Math.abs(t - x) >= GAP));
     const known = new Map(), left = (set) => { const key = [...set].sort((a, b) => a - b).join(); if (!known.has(key)) known.set(key, score(r, who, [...picked, ...set])); return known.get(key); };
@@ -236,6 +237,7 @@
     const pick = (sets) => sets.reduce((a, b) => (left(b) < left(a) ? b : a));
     const late = ([...set]) => r.min - set.pop() < EASE_FOR;
     const swap = (set) => { for (;;) { const to = pick([set, ...set.flatMap((_, i) => { const rest = set.filter((_, k) => k !== i); return free(rest).map((x) => [...rest, x]); })]); if (to === set) return set; set = to; } };
+    if (one) return left([]) && all.length ? pick(next([]).sort((a, b) => late(a) - late(b))) : [];
     let best = [], now = [], chain = [];
     while (left(best) && picked.length + now.length < VIA && now.length - best.length < 2) {
       const more = next(now), link = next(chain);
@@ -248,11 +250,13 @@
   }
   // 도착까지 한 시간이 안 남은 곳은 멈추는 시간보다 졸음이 더 많이 줄 때만 권한다. 그렇지 않으면 그보다 앞에서만 다시 고른다.
   // 눈 붙일 곳끼리 60분 이상 떼므로 그런 곳은 마지막 한 곳뿐이다. tail이 0이면(도착 직전에라도 있는지 볼 때) 따지지 않는다.
+  // 그렇게 해서 하나도 남지 않으면 가장 나은 한 곳은 권한다. 졸린 구간이 있는데 쉬어 갈 곳을 비워 두지 않기 위해서다. 이미 담은 곳이 있을 때는 더 권하지 않는다.
   function plan(r, who, picked = [], tail = TAIL) {
-    const best = choose(r, who, picked, tail), end = best[best.length - 1];
-    if (!tail || !best.length || r.min - end >= EASE_FOR) return best;
-    const all = [...picked, ...best];
-    return score(r, who, all.filter((x) => x !== end)) - score(r, who, all) > REST ? best : choose(r, who, picked, EASE_FOR);
+    let best = choose(r, who, picked, tail);
+    if (!tail) return best;
+    const end = best[best.length - 1], all = [...picked, ...best];
+    if (best.length && r.min - end < EASE_FOR && score(r, who, all.filter((x) => x !== end)) - score(r, who, all) <= REST) best = choose(r, who, picked, EASE_FOR);
+    return best.length || picked.length ? best : choose(r, who, picked, tail, true);
   }
 
   // ---- 돌아오는 길 ----
@@ -298,5 +302,5 @@
   // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
   const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
 
-  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

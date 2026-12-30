@@ -295,7 +295,7 @@
     $('play').textContent = '다시 주행';
     $('crashh').textContent = `${endName()}에 도착하지 못했어요`;
     const at = planned(), cut = strain(route) - total(long(drowsyLine(route, new Set(at)), drowsyCut, 5));
-    $('crashp').textContent = noGo() ? '오늘은 자고 나서 출발하세요.' : !at.length ? noStop() : `${restAt(at[0])[1]}${at.length > 1 ? `부터 ${at.length}곳` : ''}에서 ${NAP}분${at.length > 1 ? '씩' : ''} 자고 가면 졸린 시간이 ${dur(cut)} 줄어요.`;
+    $('crashp').textContent = noGo() ? '오늘은 자고 나서 출발하세요.' : !at.length ? noStop() : slight() ? noHelp() : `${restAt(at[0])[1]}${at.length > 1 ? `부터 ${at.length}곳` : ''}에서 ${NAP}분${at.length > 1 ? '씩' : ''} 자고 가면 졸린 시간이 ${dur(cut)} 줄어요.`;
     $('crashbtn').hidden = !at.length;
     $('crash').hidden = false; $('stage').classList.add('crashed');
   }
@@ -409,10 +409,13 @@
   // 도착 직전에 눈 붙일 곳만 있어서 담지 않은 때
   const lastStops = () => (noGo() ? [] : Engine.plan(route, { dep: depMin(), up: upAt(), sleep }, [], 0));
   const nearEnd = () => lastStops().length > 0;
+  // 추천한 곳에 들러도 졸린 시간이 5분도 줄지 않는 때. 그래도 쉬어 갈 곳은 한 곳 담아 둔다
+  const slight = () => { const at = planned(); return at.length > 0 && strain(route) - Engine.score(route, { dep: depMin(), up: upAt(), sleep }, at) < Engine.WORTH; };
+  const noHelp = () => `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`;
   // 졸린 구간이 있는데 권할 곳이 없을 때 하는 말
   const noStop = () => (!route.rests.length ? SAY.noRests
     : nearEnd() ? '눈 붙일 만한 곳이 도착할 때가 다 되어서야 나와요. 떠나기 전에 눈 붙이고 가세요.'
-    : noWay() ? `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`
+    : noWay() ? noHelp()
     : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
   let centred = null; // 마지막으로 가운데에 놓은, 알아서 담은 곳
   function drawRests(h) {
@@ -421,11 +424,12 @@
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null, was = box.scrollLeft;
     const who = { dep: depMin(), up: upAt(), sleep }, tell = !noGo() && strain(route) > 0;
     $('resth').textContent = stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙일 곳';
-    $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
+    $('restmsg').textContent = auto && stops.size && slight() ? `${noHelp()} 꼭 가야 한다면 여기서라도 쉬어 가세요.`
+      : auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
       : !route.rests.length ? noStop()
       : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 잠깐 덜할 뿐이에요.'
       : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 잠깐 덜할 뿐이에요.'
-      : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
+      : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length && !slight() ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
       : noStop();
