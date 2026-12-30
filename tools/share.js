@@ -1,14 +1,15 @@
 // 링크를 공유할 때 뜨는 그림(og/*.png, 1200x630). share.html 이 그리고, share.ps1 이 파일로 저장한다.
-// 그래프는 꾸민 것이 아니라 앱과 같은 계산으로 그린 것이다. 첫 페이지는 열면 나오는 길(설악산), 질문별 페이지는 그 질문에서 졸리기 쉬운 시간이 가장 긴 길이다.
+// 그래프는 꾸민 것이 아니라 앱과 같은 계산으로 그린 것이다. 첫 페이지는 졸린 구간이 둘로 나뉘어 모양이 잘 보이는 여수 오동도 길, 질문별 페이지는 그 질문에서 졸리기 쉬운 시간이 가장 긴 길이다.
 const SHARE_W = 1200, SHARE_H = 630;
 const INK = '#1d2b22', PAPER = '#f4f6f0', ROADC = '#2b332e', LANE = '#f2c230', BLUE = '#2f62a3';
 const FONT = '"Pretendard Variable"';
 
-function shareCards({ conf, said, data, first }) {
+const HOME = { id: 'odongdo', from: 'seoul' };
+
+function shareCards({ conf, said, data }) {
   const asks = asksOf({ conf, said, data });
-  const all = asks.flatMap((a) => a.spots).filter((s) => s.from === 'seoul');
  return [
-    { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: all.find((s) => s.id === first) || [...all].sort((p, q) => q.all - p.all)[0] },
+    { file: 'home', lines: ['가는 길', '어디서 졸릴까'], spot: HOME },
     ...asks.map((a) => ({ file: a.file, lines: [`${a.label} 가는 길`, '얼마나 졸릴까'], spot: [...a.spots].sort((p, q) => q.all - p.all)[0] })),
   ].map((c) => ({ ...c, route: data.routes[`${c.spot.from}-${c.spot.id}`][0] }));
 }
@@ -101,10 +102,7 @@ function drawShare(card, week) {
 async function shares() {
   const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
   const [conf, said, data] = await Promise.all([get('places.json'), get('../data/genrank.json'), get('../data/routes.json')]);
-  const page = await fetch('../index.html');
-  if (!page.ok) throw new Error(`index.html ${page.status}`);
-  const first = (await page.text()).match(/data-to="([a-z]+)"/)[1];
-  const cards = shareCards({ conf, said, data, first });
+  const cards = shareCards({ conf, said, data });
   // 글꼴은 쓰는 글자만큼 나눠 받는다. 못 받으면 다른 글꼴로 그리지 말고 멈춘다.
   const text = '졸기 전에졸음선은예시입니다.출발미리보기추천지출처GenRank.com,0123456789월일주 ' + cards.map((c) => c.lines.join('')).join('');
   for (const w of [500, 700, 800]) if (!(await document.fonts.load(`${w} 40px ${FONT}`, text)).length) throw new Error('font not loaded');

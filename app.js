@@ -729,6 +729,7 @@
     spot.routes[to] = j.routes.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests || []); delete a.debug; return a; });
   }
   async function choose(relocate) {
+    if (!relocate) chosen = true;
     const id = ++job, from = $('from').value;
     if (from === 'here') goAway();
     else {
@@ -809,17 +810,18 @@
   }
 
   // ---- 공유할 주소: 고른 출발지와 목적지를 주소에 적어, 받은 사람도 같은 길을 보게 한다 ----
-  // 질문 페이지에서 다른 질문의 목적지를 고르면 주소와 글을 그 질문 페이지로 바꾼다. 공유 그림은 주소마다 정해져 있기 때문이다.
-  let used = false, shown = location.pathname;
+  // 공유 그림은 주소마다 정해져 있다. 그래서 질문 페이지에서 다른 질문의 목적지를 고르면 주소와 글을 그 질문 페이지로 바꾸고,
+  // 첫 페이지에서 고르면 화면과 주소창은 그대로 두고 공유 단추가 보내는 주소(canonical)만 그 질문 페이지로 적는다.
+  let used = false, chosen = false, shown = location.pathname;
   function setLink() {
     if (!route) return;
     const from = $('from').value, to = $('to').value, ai = said && said.places[to];
-    const other = $('picks') && !$('picks').querySelector(`a[data-to="${to}"]`) && ai && document.querySelector(`#asks a[data-ask="${ai.slug}"]`);
-    const url = new URL(other ? other.href : shown, location.href);
-    url.search = new URLSearchParams({ to, ...(from !== 'here' && { from }), ...(home && { back: 1 }) }); // 내 위치는 적지 않는다
+    const ask = ai && !$('picks')?.querySelector(`a[data-to="${to}"]`) && document.querySelector(`#asks a[data-ask="${ai.slug}"]`);
+    const other = $('picks') && ask, url = new URL(other ? other.href : shown, location.href), send = new URL(ask && (other || chosen) ? ask.href : url);
+    url.search = send.search = new URLSearchParams({ to, ...(from !== 'here' && { from }), ...(home && { back: 1 }) }); // 내 위치는 적지 않는다
     history.replaceState({ own: true }, '', url);
     const link = document.querySelector('link[rel="canonical"]'); // 휴대폰의 공유 단추는 이 주소를 보낸다
-    if (link) link.href = url.href;
+    if (link) link.href = send.href;
     if (other) turnTo(url.pathname);
   }
   async function turnTo(path) {
@@ -945,6 +947,7 @@
     const ask = new URLSearchParams(location.search);
     // 질문 페이지(#picks)는 그 질문의 여행지를, 첫 화면은 지난번에 고른 여행지를 연다
     open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
+    chosen = $('to').value !== document.documentElement.dataset.to; // 받은 링크나 지난번에 고른 목적지
     document.addEventListener('click', (e) => {
       const a = e.target.closest('#picks a[data-to], #fresh a[data-to]');
       if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
