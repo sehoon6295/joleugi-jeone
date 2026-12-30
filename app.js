@@ -106,12 +106,13 @@
   const X = (m) => L + (m / Math.max(1, route.min - 1)) * (W - 2 * L);
   const Y = (v) => BASE - 3 - v * (BASE - TOP - 14);
   // 두 선을 한 그래프에 놓으려고, 조심할 기준이 둘 다 가운데 높이에 오게 맞춘다.
-  const level = (v, cut) => (v < cut ? (v / cut) * 0.5 : 0.5 + ((v - cut) / (1 - cut)) * 0.5);
+  // 1을 넘는 밤에는 위쪽 절반을 top까지로 넓힌다. 1에서 자르면 눈을 붙여 내려간 만큼이 보이지 않는다.
+  const level = (v, cut, top) => (v < cut ? (v / cut) * 0.5 : 0.5 + ((v - cut) / (top - cut)) * 0.5);
   // 그림에서만 앞뒤 몇 분을 섞어 매끈하게 한다. 구간 계산에는 쓰지 않는다.
-  function soft(line, cut) {
+  function soft(line, cut, top) {
     return line.map((_, i) => {
       let sum = 0, all = 0;
-      for (let k = Math.max(0, i - 6); k <= Math.min(line.length - 1, i + 6); k++) { const w = Math.exp(-((k - i) ** 2) / 10); sum += level(line[k], cut) * w; all += w; }
+      for (let k = Math.max(0, i - 6); k <= Math.min(line.length - 1, i + 6); k++) { const w = Math.exp(-((k - i) ** 2) / 10); sum += level(line[k], cut, top) * w; all += w; }
       return sum / all;
     });
   }
@@ -119,9 +120,10 @@
   function drawScene(l, h) {
     W = Math.max(280, $('scene').clientWidth);
     bays = pickBays();
-    view = { l, h, drive: soft(l.drive, drowsyCut) };
+    const bare = drowsyLine(route, new Set()), top = Math.max(1, ...bare); // 눈 붙이지 않은 선이 늘 더 높다
+    view = { l, h, drive: soft(l.drive, drowsyCut, top) };
     // 눈 붙일 곳을 골랐으면 눈 붙이지 않을 때의 졸음 선을 점선으로 겹쳐, 붙이면 얼마나 내려가는지 보여 준다
-    const first = noGo() || !stops.size ? route.min : Math.max(0, Math.min(...stops) - 1), plain = first < route.min - 1 ? `<path d="${path(soft(drowsyLine(route, new Set()), drowsyCut), first)}" stroke="var(--drive)" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>` : '';
+    const first = !stops.size ? route.min : Math.max(0, Math.min(...stops) - 1), plain = first < route.min - 1 ? `<path d="${path(soft(bare, drowsyCut, top), first)}" stroke="var(--drive)" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>` : '';
     $('keyplain').hidden = !plain;
     // 온 길은 옅게, 조심할 구간만 진하게 그린다
     const draw = (k) => `<g stroke="var(--${k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path(view[k])}" stroke-width="2.5" opacity=".5"/>${h[k].map((s) => `<path d="${path(view[k], s.a, s.b)}L${X(s.b - 1).toFixed(1)} ${BASE}L${X(s.a).toFixed(1)} ${BASE}Z" fill="var(--${k})" stroke="none" opacity=".12"/><path d="${path(view[k], s.a, s.b)}" stroke-width="4.5"/>`).join('')}</g>`;
@@ -398,8 +400,8 @@
    $('resth').textContent = auto && stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙이기 좋은 곳';
     $('restmsg').textContent = auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분씩 멈추는 것으로 골랐어요.${leftover(nap)}`
       : !route.rests.length ? noStop()
-      : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 풀리지 않아요.'
-      : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 풀리지 않아요.'
+      : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 잠깐 덜할 뿐이에요.'
+      : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 잠깐 덜할 뿐이에요.'
       : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
       : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
@@ -412,8 +414,9 @@
       b.querySelector('.t').textContent = clock(m);
       b.querySelector('b').textContent = name;
       const why = [];
-      // 직접 담은 곳을 빼도 졸릴 시간이 그대로면 알린다
-      if (on && !auto && !noGo() && strain(route) && total(long(drowsyLine(route, new Set([...stops].filter((s) => s !== m))), drowsyCut, 5)) <= total(h.drive)) why.push('빼도 졸릴 시간은 그대로예요');
+      // 직접 담은 곳을 빼도 졸릴 시간이 그대로면 알린다. 졸린 구간에서는 시간이 그대로라도 한동안 덜 졸리므로 그렇게 적는다.
+      const rest = on && !auto && !noGo() && strain(route) ? drowsyLine(route, new Set([...stops].filter((s) => s !== m))) : null;
+      if (rest && total(long(rest, drowsyCut, 5)) <= total(h.drive)) why.push(rest.slice(m, m + 60).some((v) => v >= drowsyCut) ? '졸릴 시간은 그대로지만 잠깐 덜 졸려요' : '빼도 졸릴 시간은 그대로예요');
       if (nap.includes(m)) why.push(view.l.drive[Math.max(0, m - 1)] < drowsyCut ? '졸리기 전에 눈 붙이기 좋아요' : '졸릴 때라 눈 붙이고 가야 해요');
      b.querySelector('small').textContent = why.join(', ') || `출발 ${dur(m)} 뒤`;
       b.querySelector('.s').textContent = on ? '빼기' : '담기';
@@ -752,7 +755,7 @@
     $('wakemsg').classList.toggle('warn', upTooLong() || up >= LONG_UP);
     $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요. 자고 나서 출발하세요.`
       : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요. 자고 나서 출발하세요.`
-      : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 이만큼은 남아요.`
+      : up >= LONG_UP ? `되도록 자고 출발하세요. ${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 한동안 조금 덜할 뿐이에요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
