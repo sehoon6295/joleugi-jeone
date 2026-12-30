@@ -37,6 +37,10 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css layout.css app.js engine.js scene.js sitemap.xml q og data _site/
+          # 브라우저가 10분쯤 기억하는 옛 파일이 새 화면과 섞이지 않게, 올릴 때마다 주소에 커밋 번호를 붙인다
+          v=$(git rev-parse --short HEAD)
+          sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|layout\.css|engine\.js|app\.js))\"#\1=\"\2?v=$v\"#g" _site/index.html _site/q/*.html
+          sed -i "s#import('./scene.js')#import('./scene.js?v=$v')#" _site/app.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
