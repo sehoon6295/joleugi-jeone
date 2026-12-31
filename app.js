@@ -553,8 +553,8 @@
     $('aisrc').hidden = !s; $('aire').hidden = !!s;
     if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = SAY.ai; return; }
     const name = data.places[id].name, w = said.words;
-    $('aih').textContent = w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
-    $('aimsg').textContent = `“${s.title}”라고 물으니 AI 답 ${s.n === s.total ? `${s.total}편이 모두` : `${s.total}편 중 ${s.n}편이`} ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 물어 받은 답 ${w.total}편 가운데 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
+    $('aih').textContent = w.drive || w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
+    $('aimsg').textContent = `“${s.title}”라고 물으니 AI 답 ${s.n === s.total ? `${s.total}편이 모두` : `${s.total}편 중 ${s.n}편이`} ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 물어 받은 답 ${w.total}편에 ${w.drive || w.drowsy ? `“운전”이라는 말은 ${w.drive}편, “졸음”은 ${w.drowsy}편에만 나왔어요.` : '“운전”이나 “졸음”이라는 말은 한 번도 없었어요.'}`;
     $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
     spotLink(id, $('aispot'));
     const [y, m, d] = said.week.split('-').map(Number);

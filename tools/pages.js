@@ -86,14 +86,14 @@ function makePages({ template, conf, said, data }) {
   // 가는 시간이 비슷한데 차이 나는 까닭. 오래 달린 뒤의 길이 뚜렷이 더 단조로울 때만 말한다.
   const late = (s) => Engine.dullLate(data.routes[`${s.from}-${s.id}`][0]);
   const why = ({ top, to }) => (late(top) - late(to) >= 15 ? ` ${esc(top.name)} 길은 오래 달린 뒤에도 곧게 이어져요.` : '');
-  // 첫 화면 맨 위 한 문장: 서울에서 차로 가는 추천지 가운데 가는 길에 졸리기 쉬운 곳의 수와, 졸음을 말한 AI 답의 수
+  // 첫 화면 맨 위 문장: AI 답 원문에 운전이나 졸음이라는 말이 나온 수가 먼저이고, 앱이 계산한 졸리기 쉬운 곳의 수는 그 뒤에 따로 적는다
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
   // 졸리기 쉬운 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
   const tiring = (id) => { const r = (data.routes[`seoul-${id}`] || [])[0]; return !!r && Engine.strain(r, WHO) >= 5; };
   const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
     + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
   const homeLine = () => (sleepy ? `
-  <p id="fact">AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 여행지를 추천했지만, 졸음을 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한&nbsp;편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
+  <p id="fact">여행지를 추천한 AI 답 ${said.words.total}편에 ${said.words.drive || said.words.drowsy ? `“운전”이라는 말은 <b>${said.words.drive}편</b>, “졸음”은 <b>${said.words.drowsy}편</b>에만 나왔어요` : '“운전”도 “졸음”도 <b>한&nbsp;번도 없었어요</b>'}. 그런데 <b>${risky}편</b>은 서울에서 가는 길에 졸리기 쉬운 곳을 추천했어요. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
