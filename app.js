@@ -10,7 +10,7 @@
     slow: '연결이 느려요. 길 자료를 계속 받고 있어요.', // 4초가 넘으면
     routes: '길 자료를 불러오지 못했어요', // 아래에 '다시 불러오기' 단추가 함께 뜬다
     retry: '인터넷을 확인하고 다시 불러와 주세요.',
-    late: '답이 너무 늦어요. 잠시 뒤 다시 해 주세요.',
+    late: '응답이 늦어지고 있어요. 잠시 뒤 다시 해 주세요.',
     crowded: '길찾기 서버가 붐벼요. 잠시 뒤 다시 해 주세요.',
     ai: 'AI 답 자료를 불러오지 못했어요. 길 계산은 그대로 볼 수 있어요.', // 아래에 '다시 불러오기' 단추가 함께 뜬다
     aiAgain: 'AI 답 자료를 다시 받고 있어요.',
@@ -405,7 +405,7 @@
   // 추천한 곳에 모두 들러도 졸리기 쉬운 구간이 남으면 알린다.
   function leftover(good) {
     const n = total(long(drowsyLine(route, new Set([...good, ...stops])), drowsyCut, 5));
-    return n ? ` ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮기면 더 줄어요.` : '';
+    return n ? ` ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 바꾸면 졸음이 더 줄 수 있어요.` : '';
   }
   // 눈 붙일 곳은 있는데 어디서 눈을 붙여도 졸음이 줄지 않는 때(잠이 모자라거나 한밤중)
   const noWay = () => route.rests.some(([m]) => m >= 20);
@@ -414,12 +414,12 @@
   const nearEnd = () => lastStops().length > 0;
   // 추천한 곳에 들러도 졸린 시간이 5분도 줄지 않는 때. 그래도 쉬어 갈 곳은 한 곳 담아 둔다
   const slight = () => { const at = planned(); return at.length > 0 && strain(route) - Engine.score(route, { dep: depMin(), up: upAt(), sleep }, at) < Engine.WORTH; };
-  const noHelp = () => `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 옮겨 보세요.`;
+  const noHelp = () => `어디서 눈을 붙여도 졸음이 가시지 않아요. ${debt(sleep) || upAt() + route.min > LONG_UP ? '더 자고 출발하거나 ' : ''}출발 시각을 바꿔 보세요.`;
   // 졸린 구간이 있는데 권할 곳이 없을 때 하는 말
   const noStop = () => (!route.rests.length ? SAY.noRests
-    : nearEnd() ? '눈 붙일 만한 곳이 도착할 때가 다 되어서야 나와요. 떠나기 전에 눈 붙이고 가세요.'
+    : nearEnd() ? '눈 붙일 곳이 도착할 때쯤에야 나와요. 떠나기 전에 눈 붙이고 가세요.'
     : noWay() ? noHelp()
-    : `조심할 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
+    : `졸리기 쉬운 구간 앞에 눈 붙일 곳이 없어요. 떠나기 전에 눈 붙이고 가세요.${leftover([])}`);
   let centred = null; // 마지막으로 가운데에 놓은, 알아서 담은 곳
   function drawRests(h) {
     const best = planned(), nap = auto ? best : planned([...stops]), good = new Set(nap), box = $('rests');
@@ -428,12 +428,12 @@
     const who = { dep: depMin(), up: upAt(), sleep }, tell = !noGo() && strain(route) > 0;
     $('resth').textContent = stops.size ? `눈 붙일 곳 ${stops.size}곳을 담았어요` : '눈 붙일 곳';
     $('restmsg').textContent = auto && stops.size && slight() ? `${noHelp()} 꼭 가야 한다면 여기서라도 쉬어 가세요.`
-      : auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰, 한 곳에서 ${REST}분${stops.size > 1 ? '씩' : ''} 멈추는 것으로 골랐어요.${leftover(nap)}`
-      : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 잠깐 덜할 뿐이에요.'
-      : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 잠깐 덜할 뿐이에요.'
+      : auto && stops.size ? `수면 ${sleep}시간${sleep === FULL ? ' 이상' : ''}에 맞춰 골랐어요. ${stops.size > 1 ? '한 곳에서 ' : ''}${REST}분${stops.size > 1 ? '씩' : ''} 멈춰 ${NAP}분 눈 붙여요.${leftover(nap)}`
+      : sleep < TOO_LITTLE ? '잠이 모자라면 눈을 붙여도 졸음이 잠깐 줄 뿐이에요.'
+      : upTooLong() ? '너무 오래 깨어 있으면 눈을 붙여도 졸음이 잠깐 줄 뿐이에요.'
       : !route.rests.length ? (h.drive.length ? SAY.noRests : SAY.noRestsOk)
-      : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸릴 시간이 줄지 않아요. ${best.length && !slight() ? '추천대로 다시 담아 보세요.' : '출발 시각을 옮겨 보세요.'}`
-      : nap.length || stops.size ? `고르면 한 곳에서 ${REST}분 멈추는 것으로 쳐서 졸음 선이 내려가요.${leftover(nap)}`
+      : !auto && stops.size && h.drive.length && total(h.drive) >= strain(route) ? `담은 곳에서 눈을 붙여도 졸린 시간이 줄지 않아요. ${best.length && !slight() ? '추천대로 다시 담아 보세요.' : '출발 시각을 바꿔 보세요.'}`
+      : nap.length || stops.size ? `담으면 ${REST}분 멈춰 ${NAP}분 눈 붙이는 것으로 계산해 졸음 선이 내려가요.${leftover(nap)}`
       : !h.drive.length ? '꼭 멈추지 않아도 되지만, 졸리면 바로 멈추세요.'
       : noStop();
     box.innerHTML = '';
@@ -489,7 +489,7 @@
     $('golink').href = `https://map.kakao.com/link/by/car/${[ends[0], ...via.map((r) => spot(r[1], [r[2], r[3]])), ends[1]].join('/')}`;
     $('golink').textContent = via.length ? `${via.length}곳 들러 카카오맵에서 열기` : '카카오맵에서 열기';
     const names = via.length > 2 ? `${via[0][1]} 등 ${via.length}곳` : via.map((r) => r[1]).join(', ');
-    $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${endName()}까지 가는 길을 엽니다.` : route.rests.length ? '눈 붙일 곳을 고르면 들르는 길로 엽니다.' : `${endName()}까지 가는 길을 엽니다.`}${picked.length > VIA ? ` 앞의 ${VIA}곳까지만 담겨요.` : ''} 카카오맵이 그때 교통 상황으로 길을 다시 잡아요.${from === 'here' ? ' 누르면 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
+    $('gomsg').textContent = `${noGo() ? '자고 나서 출발할 때 여세요. ' : ''}${via.length ? `${names}에 들러 ${endName()}까지 가는 길이 열려요.` : route.rests.length ? '눈 붙일 곳을 담으면 들렀다 가는 길로 열려요.' : `${endName()}까지 가는 길이 열려요.`}${picked.length > VIA ? ` 앞의 ${VIA}곳까지만 담겨요.` : ''} 길은 카카오맵이 그때 교통 상황에 맞춰 다시 잡아요.${from === 'here' ? ' 누르면 약 100m 단위로 줄인 내 위치도 카카오맵에 전해져요.' : ''}`;
   }
   // ---- 함께 추천된 곳 중 졸음이 짧은 한 곳 ----
   // 고르는 방법은 engine.js 의 easier. 질문별 페이지와 첫 화면의 비교도 같은 것을 쓴다.
@@ -514,7 +514,7 @@
     const ra = old || route, rb = old ? route : m.r, a = strain(ra), b = strain(rb), first = old ? cameFrom : id, other = old ? id : m.id, d = rb.min - ra.min;
     const far = !d ? '가는 시간은 같아요.' : Math.abs(d) <= 20 ? `가는 시간은 ${dur(Math.abs(d))} 차이예요.` : `가는 시간은 ${dur(Math.abs(d))} ${d < 0 ? '짧아요' : '길어요'}.`;
     $('mateh').textContent = old ? `${name(first)}${!noGo() && b < a ? '보다 졸음이 짧아요' : '에서 옮겨 왔어요'}` : `${name(first)} 대신 ${josa(name(other), '은', '는')} 어때요?`;
-    $('matesub').textContent = `${far}${stops.size && !noGo() ? ' 눈 붙이지 않고 갈 때로 견줬어요.' : ''}`;
+    $('matesub').textContent = `${far}${stops.size && !noGo() ? ' 눈 붙이지 않고 갈 때를 비교했어요.' : ''}`;
     // 졸리기 쉬운 시간을 막대로 견준다
     const max = Math.max(a, b, 1), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     $('matemsg').hidden = noGo();
@@ -554,7 +554,7 @@
     if (!s) { $('aih').textContent = 'AI가 한 답'; $('aimsg').textContent = SAY.ai; return; }
     const name = data.places[id].name, w = said.words;
     $('aih').textContent = w.drowsy ? 'AI 답은 뭐라고 할까' : 'AI 답에는 없던 말';
-    $('aimsg').textContent = `“${s.title}”에 AI가 한 답 ${s.n === s.total ? `${s.total}편이 모두` : `${s.total}편 중 ${s.n}편이`} ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 묻는 답 ${w.total}편에서 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
+    $('aimsg').textContent = `“${s.title}”라고 물으니 AI 답 ${s.n === s.total ? `${s.total}편이 모두` : `${s.total}편 중 ${s.n}편이`} ${josa(name, '을', '를')} 추천했어요. 그런데 국내 여행지를 물어 받은 답 ${w.total}편 가운데 가는 길의 졸음을 말한 답은 ${w.drowsy ? `${w.drowsy}편뿐이었어요.` : '없었어요.'}`;
     $('ailink').href = `https://www.genrank.com/ko-kr/q/${s.slug}`;
     spotLink(id, $('aispot'));
     const [y, m, d] = said.week.split('-').map(Number);
@@ -784,9 +784,9 @@
     $('sleepmsg').hidden = sleep === FULL;
     $('sleepmsg').classList.toggle('warn', sleep < TOO_LITTLE || (sleep === TOO_LITTLE && !short)); // 5시간도 4시간과 크게 다르지 않아(Stutts 2003) 빨갛게 알린다
     $('sleepmsg').textContent = sleep < TOO_LITTLE ? `${sleep ? `${sleep}시간만` : '못'} 잤다면 다른 사람이 운전하거나, 자고 나서 출발하세요.`
-      : sleep === TOO_LITTLE ? `${short ? '' : '되도록 더 자고 출발하세요. '}${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸려요.`
-      : `${sleep}시간 잤다면 ${dur(early)}쯤 달린 것처럼 졸린 채로 출발해요.`;
-    if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 한다면 눈 붙일' : '그래서 눈 붙일'} ${stops.size}곳을 담아 두었어요.`;
+      : sleep === TOO_LITTLE ? `${short ? '' : '되도록 더 자고 출발하세요. '}${sleep}시간 잤다면 출발할 때 이미 ${dur(early)}쯤 달린 만큼 졸려요.`
+      : `${sleep}시간 잤다면 출발할 때 이미 ${dur(early)}쯤 달린 만큼 졸려요.`;
+    if (auto && stops.size && sleep < FULL) $('sleepmsg').textContent += ` ${sleep === TOO_LITTLE ? '그래도 가야 할 때를 위해' : '그래서'} 눈 붙일 곳을 ${stops.size}곳 담아 두었어요.`;
     // 짐작한 시각일 수 있으므로 몇 시에 일어났다고 본 것인지 늘 말한다
     showWake();
     const up = upAt(), woke = `${wakeMin() < 0 ? '어제 ' : ''}${hm(wakeMin())}에 일어났다면`;
@@ -794,7 +794,7 @@
     $('wakemsg').classList.toggle('warn', upTooLong() || (up >= LONG_UP && !short));
     $('wakemsg').textContent = up >= TOO_LONG ? `${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어요.`
       : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요.`
-      : up >= LONG_UP ? `${short ? '' : '되도록 자고 출발하세요. '}${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 한동안 조금 덜할 뿐이에요.`
+      : up >= LONG_UP ? `${short ? '' : '되도록 자고 출발하세요. '}${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 졸음이 잠깐 줄 뿐이에요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
@@ -883,7 +883,7 @@
     rows.sort((a, b) => (known ? a.all - b.all || a.r.min - b.r.min : near ? a.km - b.km : 0));
     $('pickai').hidden = !ai;
     if (ai) { $('pickai').href = `https://www.genrank.com/ko-kr/q/${ai.slug}`; $('pickai').textContent = `GenRank.com “${ai.title}”`; }
-    $('pickhow').textContent = known ? `${ai ? '에서 추천한 곳. ' : ''}눈 붙이지 않고 갈 때 조심할 시간이 짧은 목적지부터예요.` : `${ai ? '에서 추천한 곳. ' : ''}${near ? '가까운 곳부터예요.' : ''}`;
+    $('pickhow').textContent = known ? `${ai ? '에서 추천한 곳. ' : ''}눈 붙이지 않고 갈 때 졸음이 짧은 순서예요.` : `${ai ? '에서 추천한 곳. ' : ''}${near ? '가까운 곳부터예요.' : ''}`;
     $('picklist').replaceChildren(...rows.map((x) => {
       const li = document.createElement('li'), b = document.createElement('button');
       const put = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; b.append(e); return e; };

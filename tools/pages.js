@@ -2,6 +2,7 @@
 // build.html 을 열고 콘솔에서 pages() 를 부른다. AI 답(data/genrank.json)이나 길(data/routes.json)을 새로 만든 뒤에 다시 부른다.
 // tools/places.json 의 site 에 공개 주소를 적으면 canonical, og:url, sitemap.xml 도 만든다.
 const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시에 출발, 7시간 이상 잔 사람
+const BARS = '막대는 졸리기 쉬운 시간입니다. 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다.'; // 위 WHO를 풀어 적은 말
 
 // 질문마다 AI가 추천한 곳과 그 길. 공유 그림(share.js)도 같은 것을 쓴다.
 function asksOf({ conf, said, data }) {
@@ -66,9 +67,9 @@ function makePages({ template, conf, said, data }) {
     if (!a.closer && top.all - best.all >= 15) {
       const names = tops.map((s) => s.name), said = names.length === 2 ? `${josa(names[0], '과', '와')} ${names[1]}` : names.length > 3 ? `${names[0]} 등 ${names.length}곳` : names.join(', ');
       const far = a.spots.some((s) => s.from !== 'seoul' && s.n >= a.most); // 제주에도 그만큼 추천된 곳이 있으면 차로 가는 곳 중이라고 밝힌다
-      return `${far ? '서울에서 차로 가는 곳 중 ' : ''}AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 ${esc(best.name)}입니다. 졸리기 쉬운 시간이 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)}, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
+      return `${far ? '서울에서 차로 가는 곳 중 ' : ''}AI가 가장 많이 추천한 곳은 ${esc(said)}${/[가-힣]$/.test(said) && (said.charCodeAt(said.length - 1) - 0xac00) % 28 ? '이' : ''}지만, 서울에서 갈 때 졸음이 가장 짧은 목적지는 ${esc(best.name)}입니다. 졸리기 쉬운 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}이고, ${esc(josa(best.name, '은', '는'))} ${best.all ? `${dur(best.all)}입니다` : '없습니다'}.`;
     }
-    return `서울에서는 ${esc(best.name)}까지 가는 길이 졸음이 가장 짧습니다. ${esc(josa(worst.name, '은', '는'))} 졸리기 쉬운 시간이 ${dur(worst.all)}으로 가장 깁니다.`;
+    return `서울에서 갈 때 졸음이 가장 짧은 목적지는 ${esc(best.name)}입니다. 가장 긴 ${esc(josa(worst.name, '은', '는'))} 졸리기 쉬운 시간이 ${dur(worst.all)}입니다.`;
   };
   const askList = (now) => `
     <h2>다른 여행지</h2>
@@ -92,7 +93,7 @@ function makePages({ template, conf, said, data }) {
   const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
     + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
   const homeLine = () => (sleepy ? `
-  <p id="fact">국내 여행지를 물으니 AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 곳을 추천했는데, 그걸 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
+  <p id="fact">AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 여행지를 추천했지만, 졸음을 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
@@ -103,8 +104,8 @@ function makePages({ template, conf, said, data }) {
   const factLine = (a) => {
     if (!a.fact) return `\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 순서로 보기</a></p>${factSrc(a, [])}`;
     const { top, to, same } = a.fact, d = Math.abs(top.min - to.min), both = `${esc(josa(top.name, '과', '와'))} ${esc(josa(to.name, '은', '는'))}`;
-    const kind = '졸릴', gap = `가는 시간이 ${d ? `${dur(d)} 차이${same ? '인데' : '이고'}` : '같은데'}`;
-    const care = to.all ? `${kind} 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `${kind} 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}, ${esc(josa(to.name, '은', '는'))} 없어요`;
+    const gap = `가는 시간이 ${d ? `${dur(d)} 차이${same ? '인데' : ' 나고'}` : '같은데'}`;
+    const care = to.all ? `졸린 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `졸린 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}이고 ${esc(josa(to.name, '은', '는'))} 없어요`;
     return `
   <p id="fact">${both} 서울에서 ${gap}, 오전 10시에 떠나면 ${care}. <a href="#picks">모두 보기</a></p>${factSrc(a, [top.id, to.id])}`;
   };
@@ -119,7 +120,7 @@ function makePages({ template, conf, said, data }) {
     <p>${newOnes.length ? `지난주(${bm}월 ${bd}일) AI 답에는 없다가, 이번 주 답 2편 이상이 추천한 곳입니다.` : `지난주(${bm}월 ${bd}일)보다 같은 질문의 AI 답 2편 이상이 더 추천한 곳 중 많이 는 ${show.length}곳입니다.`}${near.length ? ` ${esc(josa(near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${show.map((s) => row(s, s, Math.max(...show.map((x) => x.all)))).join('')}
     </ul>
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 같은 질문 ${asks.length}개의 답을 두 주 견줬습니다. ${week}</p>
+    <p class="src">${BARS} 같은 질문 ${asks.length}개의 두 주 답을 비교했습니다. ${week}</p>
   </section>
   `;
   };
@@ -136,14 +137,14 @@ function makePages({ template, conf, said, data }) {
         <p class="src">${brief(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
     };
     return `
-    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '여행지별로 졸음이 가장 짧은 목적지'}</h2>${other.length ? `
-    <p>AI에게 물은 질문 ${asks.length}개 중 ${other.length}개에, 많이 추천된 곳과 가는 시간이 비슷하면서 졸음은 짧은 곳이 있었습니다. 서울에서 오전 10시에 출발할 때입니다.</p>
+    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '종류별로 졸음이 가장 짧은 목적지'}</h2>${other.length ? `
+    <p>질문 ${asks.length}개 중 ${other.length}개에서, 가장 많이 추천된 곳과 가는 시간은 비슷하면서 졸음은 짧은 곳을 찾았습니다. 서울에서 오전 10시에 출발할 때입니다.</p>
     <ul class="pairs">${other.map(pair).join('')}
-    </ul>${rest.length ? '\n    <h3 class="more">여행지별로 졸음이 가장 짧은 목적지</h3>' : ''}` : ''}${rest.length ? `
+    </ul>${rest.length ? '\n    <h3 class="more">종류별로 졸음이 가장 짧은 목적지</h3>' : ''}` : ''}${rest.length ? `
     <ul class="list">${rest.map((a) => [a, a.best || a.spots[0]]).map(([a, s]) => `
       <li><a href="q/${a.file}.html" data-ask="${a.slug}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span><small>${esc(a.label)}, ${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a><p class="src">${brief(a)}, ${spot(s.id, short(s.name, a.label))}</p></li>`).join('')}
     </ul>` : ''}
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 서울에서 오전 10시에 출발하고, 오전 7시에 일어나 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 가는 시간이 20분 안쪽으로 차이 나는 곳만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 같은 때 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳이고, 제주와 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개의 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
+    <p class="src">${BARS} 가는 시간은 20분 안쪽으로 차이 날 때만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳입니다. 제주에 있는 곳과 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개에서 모은 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
   `;
   };
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
@@ -175,7 +176,7 @@ function makePages({ template, conf, said, data }) {
     .replace(/<a id="aispot"[^>]*>[^<]*/, () => `<a id="aispot" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e || '')}">${esc(data.places[id].name)}`);
 
   const out = {};
-  let home = head(template, '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 보고, 어디서 눈을 붙일지 정합니다.', '', 'home');
+  let home = head(template, '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 확인하고, 눈 붙일 휴게소나 졸음쉼터를 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
   home = put(home, 'fresh', freshList());
   home = put(home, 'asks', facts());
@@ -200,7 +201,7 @@ function makePages({ template, conf, said, data }) {
     <p>${lead(a)}${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
     </ul>
-    <p class="src">막대는 졸리기 쉬운 시간입니다. 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다. 추천한 답 수의 출처: ${source(a)}, ${week}</p>
+    <p class="src">${BARS} 추천한 답 수의 출처: ${source(a)}, ${week}</p>
   </section>
   `);
     h = put(put(h, 'fresh', ''), 'asks', askList(a));
