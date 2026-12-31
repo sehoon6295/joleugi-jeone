@@ -93,7 +93,7 @@ function makePages({ template, conf, said, data }) {
   const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
     + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
   const homeLine = () => (sleepy ? `
-  <p id="fact">AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 여행지를 추천했지만, 졸음을 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한 편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
+  <p id="fact">AI 답 ${said.words.total}편 중 <b>${risky}편</b>이 서울에서 가는 길에 졸리기 쉬운 여행지를 추천했지만, 졸음을 말한 답은 <b>${said.words.drowsy ? `${said.words.drowsy}편뿐` : '한&nbsp;편도 없었어요'}</b>${said.words.drowsy ? '이었어요' : ''}. <a href="#asks">목적지 비교</a>${newOnes.length ? `, <a href="#fresh">새 목적지 ${newOnes.length}곳</a>` : upOnes.length ? ', <a href="#fresh">추천이 는 목적지</a>' : ''}</p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
