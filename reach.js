@@ -183,7 +183,7 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
       const h = Engine.long(Engine.drowsy(t.r, who), Engine.drowsyCut, 5)[0], awake = Engine.TOO_LONG - who.up; // 20시간 넘게 깨어 있게 되는 자리
       t.a = who.no ? 0 : Math.max(0, Math.min(h ? h.a : t.min, awake)); t.ok = !who.no && !h && awake > t.min; t.to = t.ok ? 1 : t.a / t.min;
     }
-    $('reachsay').textContent = who.no ? '오늘은 운전하지 마세요. 자고 나서 출발하세요' : `${data.origins[from]}에서 ${who.when}에 떠날 때`;
+    $('reachsay').textContent = who.no ? '오늘은 운전하지 마세요. 자고 나서 출발하세요' : `${data.origins[from]}에서 ${who.when}에 떠날 때, AI 추천 여행지 ${list.length}곳`;
     for (const t of list) { t.nap = false; if (t.w > t.to) t.by = t.w; }
     for (const b of $('reachsleep').children) b.setAttribute('aria-pressed', +b.value === who.sleep);
     if (!mine || !list.some((t) => t.id === pick)) pick = (farthest() || list[0]).id;

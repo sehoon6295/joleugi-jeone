@@ -75,6 +75,7 @@
   }
   // 받침에 맞는 조사
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  const toward = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? '으로' : '로'); }; // 받침 ㄹ 뒤에는 '로'
 
   const dayPart = Engine.dayPart;
   const drowsyLine = (r, at = stops) => Engine.drowsy(r, { dep: depMin(), up: upAt(), sleep, at });
@@ -519,10 +520,10 @@
       return [el('b', '', name(p)), bar, em];
     }));
     $('matewhy').textContent = `AI 답 ${m.q.total}편 중 ${m.n}편이 두 곳을 함께 추천했어요. `;
-    $('matelink').textContent = `GenRank.com, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주`;
+    $('matelink').textContent = 'GenRank.com 질문';
     $('matelink').href = `https://www.genrank.com/ko-kr/q/${m.slug}`;
-    $('matespots').replaceChildren(...[first, other].flatMap((p) => [', ', spotLink(p)]));
-    $('matebtn').textContent = old ? '돌아가기' : '길 보기';
+    $('matespots').replaceChildren(...[first, other].flatMap((p) => [', ', spotLink(p)]), `, ${+said.week.slice(5, 7)}월 ${+said.week.slice(8)}일 주 측정`);
+    $('matebtn').textContent = old ? '돌아가기' : `${toward(name(other))} 바꾸기`;
     $('matebtn').onclick = () => { cameFrom = old ? null : id; $('to').value = old ? first : other; choose(false); goTop('trip'); };
   }
   // 내 위치에서 출발하면 미리 계산한 길이 없다. 함께 나온 곳 중 거리가 비슷한 한 곳과 가장 가까운 두 곳만 천천히 물어본다.
@@ -597,7 +598,7 @@
     if (!ready) { say(SAY.back, '다시 불러오기'); return; }
     const when = leave(), { by, best } = when;
     if (home) say(`${placeName()} 가는 길 보기`, by === null || noGo() ? '' : `${leaveWhen(when)} 나서면 덜 졸려요`);
-    else if (by !== null) say(`돌아올 땐 ${leaveWhen(when)} 나서면 덜 졸려요`, '운전 시간과 시간대로 어림했어요. 돌아오는 길 보기');
+    else if (by !== null) say(`돌아올 땐 ${leaveWhen(when)} 나서면 덜 졸려요`, '잔 시간까지 넣어 어림했어요. 돌아오는 길 보기');
     else if (best !== null) say('같은 날 돌아올 땐 눈 붙이고 오세요', '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기');
     else say('돌아오는 길 보기', '나설 때 다시 열면 그때 시각으로 계산해요');
   }
@@ -610,7 +611,7 @@
     const when = leave(), { by, best } = when, t = home ? depMin() : by ?? best, d = new Date(), now = d.getHours() * 60 + d.getMinutes();
     if (t === null || (t > now && t - EARLY <= now)) return null;
     const late = by === null || t > by || (home && strain(route) > 0);
-    return { t, day: t > now ? 0 : 1, late, say: late ? '돌아오는 길에 졸리기 쉬워요. 눈 붙일 곳을 정하고 나서세요.' : `${leaveWhen(when)} 나서면 덜 졸려요. 운전 시간과 시간대로 어림한 시각이에요.` };
+    return { t, day: t > now ? 0 : 1, late, say: late ? '돌아오는 길에 졸리기 쉬워요. 눈 붙일 곳을 정하고 나서세요.' : `${leaveWhen(when)} 나서면 덜 졸려요. 잔 시간과 운전 시간, 시간대로 어림한 시각이에요.` };
   }
   function drawCal() {
     const c = calAt();
@@ -802,7 +803,7 @@
     const getLand = () => getJson('data/relief.json', 15000, '');
     reach ??= Reach({ data, said, news: newcomers(), points, dur, load: { lines: getLines, land: getLand, soon: () => getLines(lastFrom).catch(() => {}) },
       go: (to) => { cameFrom = null; if (!open(to, lastFrom)) return; choose(false); goTop('trip'); $('tobtn').focus({ preventScroll: true }); } });
-    reach.draw({ from: lastFrom, dep: depMin(), up: upAt(), sleep, when: hm(depMin()), no: sleep < TOO_LITTLE || upAt() >= TOO_LONG });
+    reach.draw({ from: lastFrom, dep: depMin(), up: upAt(), sleep, when: oclock(depMin()), no: sleep < TOO_LITTLE || upAt() >= TOO_LONG });
   }
   function pickRoute(i) {
     route = current()[i]; stops.clear(); auto = true; showAll = false; aside = null;

@@ -90,21 +90,20 @@ function makePages({ template, conf, said, data }) {
   // 질문 페이지 맨 위 한 문장: 가장 많이 추천된 곳과, 함께 추천된 졸음이 짧은 곳.
   const factLine = (a) => {
     if (!a.fact) return `\n  <p id="fact"><a href="#picks">추천한 곳을 졸음 짧은 순서로 보기</a></p>${factSrc(a, [])}`;
-    const { top, to, same } = a.fact, d = Math.abs(top.min - to.min), both = `${esc(josa(top.name, '과', '와'))} ${esc(josa(to.name, '은', '는'))}`;
-    const gap = `가는 시간이 ${d ? `${dur(d)} 차이${same ? '인데' : ' 나고'}` : '같은데'}`;
-    const care = to.all ? `졸린 시간은 ${dur(top.all)}과 ${dur(to.all)}이에요` : `졸린 시간은 ${esc(josa(top.name, '이', '가'))} ${dur(top.all)}이고 ${esc(josa(to.name, '은', '는'))} 없어요`;
+    const { top, to, same } = a.fact, d = Math.abs(top.min - to.min);
+    const gap = !d ? '가는 시간이 같은' : same ? `가는 시간이 ${dur(d)} 차이인` : `${dur(d)} 더 가까운`;
     return `
-  <p id="fact">${both} 서울에서 ${gap}, 오전 10시에 떠나면 ${care}. <a href="#picks">모두 보기</a></p>${factSrc(a, [top.id, to.id])}`;
+  <p id="fact">서울에서 오전 10시에 떠나면 ${esc(josa(top.name, '은', '는'))} ${dur(top.all)} 동안 졸리기 쉽고, ${gap} ${esc(josa(to.name, '은', '는'))} ${to.all ? `${dur(to.all)}이에요` : '졸린 구간이 없어요'}. <a href="#picks">모두 보기</a></p>${factSrc(a, [top.id, to.id])}`;
   };
   // 첫 화면의 졸음 지도 아래: 질문별 페이지로 가는 링크. 지도는 reach.js 가 그린다
   const chips = () => `
-    <h3>AI에게 물은 질문 ${asks.length}개</h3>
+    <h3>종류별 추천 목적지</h3>
     <p class="chips">${asks.map((a) => `<a href="q/${a.file}.html" data-ask="${a.slug}">${esc(a.label)}</a>`).join('')}</p>
   `;
   // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
   const rule = () => `
         <dt>AI 답을 센 기준</dt>
-        <dd>졸리기 쉬운 곳을 추천한 답의 수와 질문별 목록의 졸음은 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주에 있는 곳과 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개에서 모았고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
+        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문 ${asks.length}개에서 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
         `;
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
@@ -153,11 +152,12 @@ function makePages({ template, conf, said, data }) {
     <h1>${esc(title).replace('가는 길', '가는&nbsp;길')}</h1>
       `);
     h = link(put(h, 'fact', factLine(a)), a.slug, first.id);
+    // 맨 위에서 이미 비교했으면 되풀이하지 않고, 비교할 짝이 없는 질문에만 한 줄로 알린다
+    const note = [!a.fact && lead(a), a.near.length && `${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.`].filter(Boolean).join(' ');
     h = put(h, 'picks', `
   <section id="picks">
     <h2>AI가 추천한 ${esc(a.label)}, 졸음 짧은 순서로</h2>
-    <p>${lead(a)}${a.near.length ? ` ${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
-    <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
+${note ? `    <p>${note}</p>\n` : ''}    <ul class="list">${a.spots.map((s) => row(a, s, Math.max(...a.spots.map((x) => x.all)))).join('')}
     </ul>
     <p class="src">${BARS} 추천한 답 수의 출처: ${source(a)}, ${week}</p>
   </section>
