@@ -13,6 +13,7 @@ const out = box.makePages({
   conf: JSON.parse(read('tools/places.json')),
   said: JSON.parse(read('data/genrank.json')),
   data: JSON.parse(read('data/routes.json')),
+  backs: { seoul: JSON.parse(read('data/back-seoul.json')), jeju: JSON.parse(read('data/back-jeju.json')) },
 });
 fs.mkdirSync(path.join(root, 'q'), { recursive: true });
 for (const [f, body] of Object.entries(out)) fs.writeFileSync(path.join(root, f), body);

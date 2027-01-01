@@ -300,6 +300,10 @@
       .sort((a, b) => b.own - a.own || b.same - a.same || a.left - b.left || b.n - a.n || b.r.min - a.r.min)[0]) || null;
   }
   // 이번 주에 새로 나온 목적지. 없는 주에는 지난주보다 추천이 많이 는 3곳. count: 그 가운데 길을 계산해 둔 곳의 수
+  // 앱과 미리 적는 글(tools/pages.js)이 함께 쓰는 말
+  const oclock = (at, t = ((at % 1440) + 1440) % 1440) => `${t % 1440 < 720 ? '오전' : '오후'} ${Math.floor(t / 60) % 12 || 12}시${t % 60 ? ` ${t % 60}분` : ''}`;
+  const leaveWhen = ({ by, after }) => (after === null ? `${oclock(by)}까지` : after === by ? `${oclock(by)}에` : `${oclock(after)}~${after < 720 && by >= 720 ? oclock(by) : oclock(by).replace(/^\S+ /, '')}에`);
+  const picked = (said, id) => { const { group, n, total } = said.places[id]; return `, ${group} AI 답 ${total}편 ${n === total ? '모두' : `중 ${n}편`} 추천${(said.fresh || []).includes(id) ? ', 이번 주 새로 추천' : ''}`; };
   function newcomers(said, data) {
     const road = (p) => data.routes[`${data.places[p] && data.places[p].jeju ? 'jeju' : 'seoul'}-${p}`], up = said.risen || {}, more = (p) => said.places[p].n - up[p];
     const count = (said.fresh || []).filter(road).length;
@@ -307,5 +311,5 @@
     const ids = Object.keys(up).filter((p) => road(p) && said.places[p]).sort((p, q) => more(q) - more(p)).slice(0, 3);
     return { ids, count: ids.length, fresh: false };
   }
-  global.Engine = { newcomers, mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { oclock, leaveWhen, picked, newcomers, mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

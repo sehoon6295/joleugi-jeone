@@ -32,7 +32,7 @@ function asksOf({ conf, said, data }) {
 const homeOf = (asks) => asks.filter((a) => a.fact).sort((a, b) => b.fact.same - a.fact.same || b.fact.extra - a.fact.extra)[0];
 // 첫 화면이 처음 보여 줄 길. 맨 위에서 말한 곳과 같은 곳으로 한다.
 const startOf = ({ asks, said, data }) => (homeOf(asks) ? homeOf(asks).fact.top.id : ['jirisan', ...Object.keys(said.places)].find((id) => said.places[id] && data.routes[`seoul-${id}`]));
-function makePages({ template, conf, said, data }) {
+function makePages({ template, conf, said, data, backs }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dur = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
@@ -73,14 +73,16 @@ function makePages({ template, conf, said, data }) {
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
   // 그 장소의 GenRank 페이지
   const spot = (id, text) => (said.places[id] && said.places[id].e ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e)}">${esc(text)}</a>` : esc(text));
-  // 첫 화면 맨 위 문장: AI 답 원문에 운전이나 졸음이라는 말이 나온 수가 먼저이고, 앱이 계산한 졸리기 쉬운 곳의 수는 그 뒤에 따로 적는다
+  // 첫 화면 맨 위 문장: AI 답 원문에 운전이나 졸음이라는 말이 나온 수가 먼저이고, 차로 오래 걸리는 곳을 추천한 답의 수를 그 뒤에 적는다
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
-  // 졸리기 쉬운 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
-  const tiring = (id) => { const r = (data.routes[`seoul-${id}`] || [])[0]; return !!r && Engine.strain(r, WHO) >= 5; };
-  const risky = Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(tiring)).length
-    + Object.entries(q.counts).filter(([id]) => tiring(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
+  // has 가 참인 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
+  const answers = (has) => Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(has)).length
+    + Object.entries(q.counts).filter(([id]) => has(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
+  // 서울에서 차로 FAR 분이 넘는 곳을 하나라도 추천한 답의 수. 교통 정체를 뺀 운전 시간만 보므로 졸음 계산과 상관없다
+  const FAR = 180, distant = (id) => { const r = (data.routes[`seoul-${id}`] || [])[0]; return !!r && r.min > FAR; }, away = answers(distant);
+  const news = Engine.newcomers(said, data), newIds = drives.length ? news.ids.filter((id) => data.routes[`seoul-${id}`]) : [];
   const homeLine = () => (sleepy ? `
-  <p id="fact">여행지를 추천한 AI 답 ${said.words.total}편에 ${said.words.drive || said.words.drowsy ? `“운전”이라는 말은 <b>${said.words.drive}편</b>, “졸음”은 <b>${said.words.drowsy}편</b>에만 나왔어요` : '“운전”도 “졸음”도 <b>한&nbsp;번도 없었어요</b>'}. 그런데 <b>${risky}편</b>은 서울에서 가는 길에 졸리기 쉬운 곳을 추천했어요. <a href="#reach">졸음 지도 보기</a></p>
+  <p id="fact">여행지를 추천한 AI 답 ${said.words.total}편에 ${said.words.drive || said.words.drowsy ? `“운전”이라는 말은 <b>${said.words.drive}편</b>, “졸음”은 <b>${said.words.drowsy}편</b>에만 나왔어요` : '“운전”도 “졸음”도 <b>한&nbsp;번도 없었어요</b>'}. ${away ? `그런데 <b>${away}편</b>은 서울에서 차로 ${FAR / 60}시간이 넘는 곳을 추천했어요. ` : ''}<a href="#reach">졸음 지도${news.fresh && newIds.length ? `와 새 목적지 ${newIds.length}곳` : ''} 보기</a></p>
   <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
@@ -103,7 +105,7 @@ function makePages({ template, conf, said, data }) {
   // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
   const rule = () => `
         <dt>AI 답을 센 기준</dt>
-        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 ${asks.map((a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">${esc(a.label)}</a>`).join(', ')} ${asks.length}개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
+        <dd>첫 화면의 ${away}편은 서울에서 차로 ${FAR / 60}시간이 넘는 곳을 하나라도 추천한 답의 수입니다. 교통 정체와 쉬는 시간을 뺀 운전 시간으로 셌고, 졸음 계산은 들어가지 않습니다. 질문별 목록의 졸음은 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상입니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 ${asks.map((a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">${esc(a.label)}</a>`).join(', ')} ${asks.length}개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
         `;
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
@@ -139,6 +141,8 @@ function makePages({ template, conf, said, data }) {
     if (!re.test(html)) throw new Error(`index.html 에 #${id} 가 없습니다`);
     return html.replace(re, (_, a, tag, b) => `${a}${body}${b}`);
   };
+  const show = (html, id, on) => html.replace(new RegExp(`(<\\w+[^>]* id="${id}"[^>]*?)( hidden)?>`), (_, a) => `${a}${on ? '' : ' hidden'}>`);
+  const STAY = 60, EARLY = 30; // app.js 와 같은 값
   const time = (t) => `${t % 1440 < 720 ? '오전' : '오후'} ${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
   const napOf = (r) => { const at = Engine.plan(r, WHO); return { at, plain: Engine.strain(r, WHO), left: Engine.score(r, WHO, at) }; };
   const first = (html, id, from) => {
@@ -149,7 +153,20 @@ function makePages({ template, conf, said, data }) {
     html = fill(html, 'from', `<option>${esc(data.origins[from])}</option>`);
     html = fill(html, 'answer', answer);
     html = fill(html, 'sumdrive', two(left ? dur(left) : '없음', plain ? `그냥 가면 ${long(plain)}` : '눈 안 붙여도 돼요'));
-    return fill(html, 'sumend', two(time(WHO.dep + r.min + n * Engine.REST), `${dur(r.min)}${n ? ` + 멈춤 ${dur(n * Engine.REST)}` : ', 멈춤 없음'}`));
+    html = fill(html, 'sumend', two(time(WHO.dep + r.min + n * Engine.REST), `${dur(r.min)}${n ? ` + 멈춤 ${dur(n * Engine.REST)}` : ', 멈춤 없음'}`));
+    html = show(fill(html, 'picked', said.places[id] ? spot(id, data.places[id].name) + esc(Engine.picked(said, id)) : ''), 'picked', said.places[id]);
+    // 담아 둔 쉼터 카드(app.js 의 drawRests)
+    html = fill(html, 'rests', at.map((m, i) => {
+      const one = Engine.score(r, WHO, [m]);
+      return `<li><button type="button" aria-pressed="true"><span class="t">${time(WHO.dep + m + i * Engine.REST)}</span><span class="n"><b>${names[i]}</b><small>여기만 들르면 <i>${one ? `졸음 ${dur(one)}` : '졸음 없음'}</i></small></span><span class="s">빼기</span></button></li>`;
+    }).join(''));
+    // 돌아올 시각과 캘린더 알림(app.js 의 drawBack, drawCal)
+    const b = backs[from] && backs[from][id], when = b && Engine.leaveBy(b, { from: WHO.dep + r.min + n * Engine.REST + STAY, wake: WHO.dep - WHO.up, sleep: WHO.sleep }), t = when && (when.by ?? when.best);
+    html = show(show(html, 'back', b), 'cal', b && t !== null);
+    if (!b) return html;
+    html = fill(html, 'backh', when.by !== null ? `돌아올 땐 ${Engine.leaveWhen(when)} 나서면 덜 졸려요` : when.best !== null ? '같은 날 돌아올 땐 눈 붙이고 오세요' : '돌아오는 길 보기');
+    html = fill(html, 'backp', when.by !== null ? '잔 시간까지 넣어 어림했어요. 돌아오는 길 보기' : when.best !== null ? '언제 나서도 졸리기 쉬워요. 돌아오는 길 보기' : '나설 때 다시 열면 그때 시각으로 계산해요');
+    return t === null ? html : fill(html, 'calp', `${Engine.oclock(t - EARLY)} 알림`);
   };
   // 졸음 지도의 수와 고른 곳, 이번 주 새 목적지. 지도 그림은 reach.js 가 그린다
   const mapped = (html) => {
@@ -203,8 +220,8 @@ ${note ? `    <p>${note}</p>\n` : ''}    <ul class="list">${a.spots.map((s) => r
 
 async function pages() {
   const get = async (u, as) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r[as](); };
-  const [template, conf, said, data] = await Promise.all([get('../index.html', 'text'), get('places.json', 'json'), get('../data/genrank.json', 'json'), get('../data/routes.json', 'json')]);
-  const out = makePages({ template, conf, said, data }), done = [];
+  const [template, conf, said, data, seoul, jeju] = await Promise.all([get('../index.html', 'text'), get('places.json', 'json'), ...['genrank', 'routes', 'back-seoul', 'back-jeju'].map((f) => get(`../data/${f}.json`, 'json'))]);
+  const out = makePages({ template, conf, said, data, backs: { seoul, jeju } }), done = [];
   for (const [path, body] of Object.entries(out)) {
     const r = await fetch('/__save/' + path, { method: 'POST', headers: { 'X-Local-Save': '1' }, body });
     if (!r.ok) throw new Error(`${path} 저장 실패 ${r.status}`);

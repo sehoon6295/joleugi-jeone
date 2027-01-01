@@ -360,6 +360,14 @@
   // ---- 말 ----
   // 결론 위의 한 줄. 출발지와 목적지는 위의 칸에, 걸리는 시간은 도착 밑에 있어 평소에는 화면 읽어 주는 기능에만 들린다. 늦거나 실패했을 때는 보인다
   function tell(text, quiet) { const e = $('say'); if (e.textContent !== text) e.textContent = text; e.classList.toggle('hide', !!quiet); }
+  // 고른 목적지를 이번 주 AI 답 몇 편이 추천했는지와 그 장소의 GenRank 페이지(tools/pages.js 의 pickedOf 와 같은 말)
+  function drawPicked() {
+    const id = $('to').value, ai = said && said.places[id], a = document.createElement('a');
+    $('picked').hidden = home || !ai;
+    if (!ai) return;
+    a.href = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(ai.e)}`; a.textContent = placeName();
+    $('picked').replaceChildren(a, Engine.picked(said, id));
+  }
   function drawSummary(l, h) {
     const s = `${startName()}에서 ${endName()}까지 ${dur(route.min)}`;
     tell(s, true);
@@ -568,7 +576,7 @@
   // 가는 길을 볼 때는 몇 시까지 나서면 되는지 한 줄로 알리고, 누르면 화면 전체를 돌아오는 길로 바꾼다.
   let home = false, homeFrom = 0, before = null, lost = false; // homeFrom: 나설 수 있는 가장 이른 시각, before: 바꾸기 전의 시각들, lost: 자료를 받지 못함
   const backs = {}, STAY = 60; // STAY: 도착해서 적어도 머무는 시간(분). 이 앱이 정했다
-  const oclock = (t) => hm(t).replace(/:(\d\d)$/, (_, m) => `시${m === '00' ? '' : ` ${+m}분`}`);
+  const { oclock } = Engine;
   const backOf = (p) => { const b = $('from').value === 'here' ? here && here.back : backs[$('from').value] && backs[$('from').value].got; return b && b[p] ? [b[p]] : null; };
   async function loadBack() {
     const from = $('from').value, to = $('to').value;
@@ -591,9 +599,13 @@
   const arriveMin = () => depMin() + route.min + stops.size * REST;
   const leave = () => Engine.leaveBy(backOf($('to').value)[0], { from: home ? homeFrom : arriveMin() + STAY, wake: wakeMin(), sleep });
   // 졸리지 않게 나설 때를 말로 적는다. 오후 2시쯤 나서면 졸린 길이 있어, 그럴 때는 언제부터인지도 적는다.
-  const leaveWhen = ({ by, after }) => (after === null ? `${oclock(by)}까지` : after === by ? `${oclock(by)}에` : `${oclock(after)}~${after < 720 && by >= 720 ? oclock(by) : oclock(by).replace(/^\S+ /, '')}에`);
+  const { leaveWhen } = Engine;
   function drawBack() {
     const ready = backOf($('to').value), say = (b, small) => { $('backh').textContent = b; $('backp').textContent = small; $('backp').hidden = !small; };
+    // 길을 받는 동안에는 적혀 있던 값(처음에는 tools/pages.js 가 적은 값)을 흐리게 두어 아래 칸이 들썩이지 않게 한다
+    const waiting = !home && !noGo() && !ready && !lost && $('from').value !== 'here';
+    $('later').toggleAttribute('data-wait', waiting); $('later').inert = waiting;
+    if (waiting) return;
     drawCal();
     $('back').hidden = !home && (noGo() || !(ready || lost));
     if ($('back').hidden) return;
@@ -788,7 +800,7 @@
     $('whenlast').textContent = stale ? '지난번 수면' : '수면'; document.querySelector('label[for="sleep"]').textContent = stale ? '지난번 수면 시간' : '수면 시간';
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
-    drawSummary(l, h); drawBack(); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); drawReach(); feed();
+    drawSummary(l, h); drawPicked(); drawBack(); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); drawReach(); feed();
     if (run) { doom = findDoom(); moveCar(); }
   }
   // ---- 졸음 지도 (reach.js): 첫 화면 아래. 위에서 고른 시각과 수면 시간을 그대로 쓴다 ----
