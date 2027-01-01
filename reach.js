@@ -46,15 +46,26 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
     X = (x) => W / 2 + (x - (x0 + x1) / 2) * c * s; Y = (y) => H / 2 - (y - (y0 + y1) / 2) * s;
     base = null;
   };
+  // 작은 그림을 늘리는 방법이 브라우저마다 달라, 아이폰에서는 해안선이 계단처럼 나왔다. 어디서나 같게 둘레 네 칸씩의 값을 섞어 직접 늘린다
+  const near4 = (x) => ((x = Math.abs(x)) < 1 ? 7 * x ** 3 - 12 * x * x + 16 / 3 : x < 2 ? -7 / 3 * x ** 3 + 12 * x * x - 20 * x + 32 / 3 : 0) / 6;
+  function stretch(v, cols, rows, w, h, at, size) { // v: 칸의 값, at과 size: 그림이 놓이는 자리(화면 px)
+    const axis = (n, from, long, count) => Array.from({ length: n }, (_, i) => { const p = (((i + 0.5) / D - from) / long) * count - 0.5, k = Math.floor(p); return p < -0.5 || p > count - 0.5 ? null : [-1, 0, 1, 2].map((j) => [Math.max(0, Math.min(count - 1, k + j)), near4(p - k - j)]); });
+    const ax = axis(w, at[0], size[0], cols), out = new Float32Array(w * h), row = new Float32Array(cols);
+    axis(h, at[1], size[1], rows).forEach((ys, y) => {
+      if (!ys) return;
+      for (let c = 0; c < cols; c++) { row[c] = 0; for (const [r, k] of ys) row[c] += v[r * cols + c] * k; }
+      for (let x = 0; x < w; x++) if (ax[x]) { const [a, b, c, d] = ax[x]; out[y * w + x] = row[a[0]] * a[1] + row[b[0]] * b[1] + row[c[0]] * c[1] + row[d[0]] * d[1]; }
+    });
+    return out;
+  }
   // 땅: 2km 칸을 부드럽게 늘린 뒤 바다와 땅의 경계만 또렷하게 자른다. 41보다 작은 값은 칸에 땅이 일부만 있다는 뜻이다
   function ground() {
     const v = [...atob(land.v)].map((c, i) => (land.x0 + (i % land.cols) * land.dx > 129.15 && land.y1 - Math.floor(i / land.cols) * land.dy < 34.85 ? 0 : c.charCodeAt(0))), small = (paint) => { const c = document.createElement('canvas'); c.width = land.cols; c.height = land.rows; const q = c.getContext('2d'), im = q.createImageData(land.cols, land.rows); for (let i = 0; i < v.length; i++) paint(im.data, i * 4, v[i]); q.putImageData(im, 0, 0); return c; };
     const at = [X(land.x0 - land.dx / 2), Y(land.y1 + land.dy / 2)], size = [X(land.x0 + (land.cols - 0.5) * land.dx) - at[0], Y(land.y1 - (land.rows - 0.5) * land.dy) - at[1]];
     const big = document.createElement('canvas'); big.width = cv.width; big.height = cv.height;
-    const q = big.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.scale(D, D);
-    q.drawImage(small((d, i, h) => { d[i] = 17; d[i + 1] = 122; d[i + 2] = 88; d[i + 3] = Math.min(41, h) * 6.2; }), ...at, ...size);
-    const im = q.getImageData(0, 0, big.width, big.height), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { const a = Math.max(0, Math.min(255, (d[i + 3] - 118) * 12)); d[i] = 17; d[i + 1] = 122; d[i + 2] = 88; d[i + 3] = a; }
+    const q = big.getContext('2d'); q.imageSmoothingQuality = 'high'; q.scale(D, D);
+    const im = q.createImageData(big.width, big.height), d = im.data, part = stretch(v.map((h) => Math.min(41, h)), land.cols, land.rows, big.width, big.height, at, size);
+    for (let i = 0; i < part.length; i++) { const k = i * 4; d[k] = 17; d[k + 1] = 122; d[k + 2] = 88; d[k + 3] = Math.max(0, Math.min(255, (part[i] - 19) * 75)); }
     q.putImageData(im, 0, 0);
     q.globalCompositeOperation = 'source-atop';
     q.drawImage(small((e, i, h) => { e[i] = 6; e[i + 1] = 70; e[i + 2] = 50; e[i + 3] = Math.max(0, Math.min(120, (h - 60) * 1.1)); }), ...at, ...size);
