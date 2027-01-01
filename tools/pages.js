@@ -2,7 +2,7 @@
 // build.html 을 열고 콘솔에서 pages() 를 부른다. AI 답(data/genrank.json)이나 길(data/routes.json)을 새로 만든 뒤에 다시 부른다.
 // tools/places.json 의 site 에 공개 주소를 적으면 canonical, og:url, sitemap.xml 도 만든다.
 const WHO = { dep: 600, up: 180, sleep: 7 }; // 오전 7시에 일어나 10시에 출발, 7시간 이상 잔 사람
-const BARS = '막대는 졸리기 쉬운 시간입니다. 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다.'; // 위 WHO를 풀어 적은 말
+const BARS = '막대는 7시간 이상 자고 오전 10시에 출발해 눈 붙이지 않고 갈 때 졸리기 쉬운 시간입니다.'; // 위 WHO를 풀어 적은 말
 
 // 질문마다 AI가 추천한 곳과 그 길. 공유 그림(share.js)도 같은 것을 쓴다.
 function asksOf({ conf, said, data }) {
@@ -120,7 +120,7 @@ function makePages({ template, conf, said, data }) {
     <p>${newOnes.length ? `지난주(${bm}월 ${bd}일) AI 답에는 없다가, 이번 주 답 2편 이상이 추천한 곳입니다.` : `지난주(${bm}월 ${bd}일)보다 같은 질문의 AI 답 2편 이상이 더 추천한 곳 중 많이 는 ${show.length}곳입니다.`}${near.length ? ` ${esc(josa(near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.` : ''}</p>
     <ul class="list">${show.map((s) => row(s, s, Math.max(...show.map((x) => x.all)))).join('')}
     </ul>
-    <p class="src">${BARS} 같은 질문 ${asks.length}개의 두 주 답을 비교했습니다. ${week}</p>
+    <p class="src">${BARS} ${week}</p>
   </section>
   `;
   };
@@ -144,9 +144,14 @@ function makePages({ template, conf, said, data }) {
     <ul class="list">${rest.map((a) => [a, a.best || a.spots[0]]).map(([a, s]) => `
       <li><a href="q/${a.file}.html" data-ask="${a.slug}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span><small>${esc(a.label)}, ${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a><p class="src">${brief(a)}, ${spot(s.id, short(s.name, a.label))}</p></li>`).join('')}
     </ul>` : ''}
-    <p class="src">${BARS} 가는 시간은 20분 안쪽으로 차이 날 때만 비슷하다고 봤습니다. 맨 위의 ${risky}편은 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천한 답입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳이 그런 곳입니다. 제주에 있는 곳과 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개에서 모은 ${said.words.total}편이고, 졸음을 따로 묻지는 않았습니다. ${week}</p>
+    <p class="src">${other.length ? '' : '서울에서 오전 10시에 출발할 때입니다. '}AI 답 ${said.words.total}편 중 ${risky}편은 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천했습니다. ${week}</p>
   `;
   };
+  // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
+  const rule = () => `
+        <dt>목적지 목록</dt>
+        <dd>목록에 적은 졸음은 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때의 졸리기 쉬운 시간입니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 이 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주에 있는 곳과 서울에서 가까운 곳은 세지 않았습니다. AI 답은 국내 여행지를 묻는 질문 ${asks.length}개에서 모았고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 두 주 답을 비교해 찾습니다.</dd>
+        `;
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
   const pic = (path, name) => `${conf.site ? site : path.includes('/') ? '../' : ''}og/${name}.png?v=${said.week}-${DRAWN}`;
@@ -176,6 +181,7 @@ function makePages({ template, conf, said, data }) {
     .replace(/<a id="aispot"[^>]*>[^<]*/, () => `<a id="aispot" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e || '')}">${esc(data.places[id].name)}`);
 
   const out = {};
+  template = put(template, 'rule', rule());
   let home = head(template, '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 확인하고, 눈 붙일 휴게소나 졸음쉼터를 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
   home = put(home, 'fresh', freshList());
