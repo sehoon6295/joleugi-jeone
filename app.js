@@ -781,8 +781,28 @@
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
-    drawSummary(l, h); drawBack(); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); feed();
+    drawSummary(l, h); drawBack(); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); drawReach(); feed();
     if (run) { doom = findDoom(); moveCar(); }
+  }
+  // ---- 졸음 지도 (reach.js): 첫 화면 아래. 위에서 고른 시각과 수면 시간을 그대로 쓴다 ----
+  let reach = null;
+  // 이번 주에 새로 나온 목적지. 없는 주에는 지난주보다 추천이 많이 는 3곳. count: 그 가운데 길을 계산해 둔 곳의 수
+  function newcomers() {
+    const road = (p) => data.routes[`${data.places[p] && data.places[p].jeju ? 'jeju' : 'seoul'}-${p}`], up = said.risen || {}, more = (p) => said.places[p].n - up[p];
+    const count = (said.fresh || []).filter(road).length;
+    if (count) return { ids: said.fresh, count, fresh: true };
+    const ids = Object.keys(up).filter((p) => road(p) && said.places[p]).sort((p, q) => more(q) - more(p)).slice(0, 3);
+    return { ids, count: ids.length, fresh: false };
+  }
+  function drawReach() {
+    if (!$('reach')) return;
+    $('reach').hidden = home || !said; // 돌아오는 길에서는 쓸 일이 없다
+    if ($('reach').hidden) return;
+    const getLines = (city) => (lineFiles[city] ??= getJson(`data/lines-${city}.json`, 15000, '')).catch((e) => { delete lineFiles[city]; throw e; });
+    const getLand = () => getJson('data/relief.json', 15000, '');
+    reach ??= Reach({ data, said, news: newcomers(), points, dur, load: { lines: getLines, land: getLand, soon: () => getLines(lastFrom).catch(() => {}) },
+      go: (to) => { cameFrom = null; if (!open(to, lastFrom)) return; choose(false); goTop('trip'); $('tobtn').focus({ preventScroll: true }); } });
+    reach.draw({ from: lastFrom, dep: depMin(), up: upAt(), sleep, when: hm(depMin()), no: sleep < TOO_LITTLE || upAt() >= TOO_LONG });
   }
   function pickRoute(i) {
     route = current()[i]; stops.clear(); auto = true; showAll = false; aside = null;
@@ -932,7 +952,7 @@
     open(ask.get('to'), ask.get('from')) || (old && !$('picks') && open(old.to)) || open(document.documentElement.dataset.to) || open('jirisan');
     chosen = $('to').value !== document.documentElement.dataset.to; // 받은 링크나 지난번에 고른 목적지
     document.addEventListener('click', (e) => {
-      const a = e.target.closest(':is(#picks, #fresh, #asks) a[data-to]'); // 첫 화면 아래 목록은 질문 페이지로 넘어가지 않고 목적지만 바꾼다
+      const a = e.target.closest('#picks a[data-to]');
       if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       cameFrom = null;
@@ -956,6 +976,13 @@
     };
     $('cal').onclick = saveCal;
     $('golink').addEventListener('click', leaveNow);
+    // 지도에서 수면 시간을 바꾸면 위의 칸도 함께 바뀐다. 위쪽 길이가 달라져도 누른 자리는 그대로 둔다
+    if ($('reachsleep')) $('reachsleep').onclick = (e) => {
+      const b = e.target.closest('button'), y = b && b.getBoundingClientRect().top;
+      if (!b || +b.value === sleep) return;
+      $('sleep').value = b.value; $('sleep').dispatchEvent(new Event('change'));
+      scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' });
+    };
     $('wakeday').onchange = () => { wakeDay = +$('wakeday').value; if (!document.documentElement.hasAttribute('data-busy')) render(); };
     $('wake').onchange = () => {
       const [h, m] = $('wake').value.split(':').map(Number);
@@ -992,8 +1019,8 @@
     pickRoute(0);
     if (old) {
       // 지난번에 본 뒤로 새 주의 답이 나왔으면 새 목적지가 있다고 알린다
-      const same = $('from').value === old.from && $('to').value === old.to, news = said && seenWeek && seenWeek !== said.week ? document.querySelectorAll('#fresh a[data-to]').length : 0;
-      note(`${same ? `지난번에 고른 ${placeName()} 길이에요.` : '수면 시간은 지난번 값이에요.'} ${news ? (said.fresh.length ? `새 목적지도 ${news}곳 나왔어요.` : `추천이 는 목적지도 ${news}곳 있어요.`) : '오늘 잔 시간으로 바꿔 주세요.'}`);
+      const same = $('from').value === old.from && $('to').value === old.to, news = said && seenWeek && seenWeek !== said.week ? $('reach') && newcomers() : null;
+      note(`${same ? `지난번에 고른 ${placeName()} 길이에요.` : '수면 시간은 지난번 값이에요.'} ${news && news.count ? (news.fresh ? `새 목적지도 ${news.count}곳 나왔어요.` : `추천이 는 목적지도 ${news.count}곳 있어요.`) : '오늘 잔 시간으로 바꿔 주세요.'}`);
       if (said && !$('picks')) try { localStorage.setItem(KEEP, JSON.stringify({ ...old, week: said.week })); } catch (e) { /* 저장을 막아 둔 브라우저 */ }
     }
     // 캘린더 알림(?back=1)으로 열었거나, 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다

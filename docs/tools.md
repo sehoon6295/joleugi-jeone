@@ -29,7 +29,7 @@ GenRank는 일요일에 답을 새로 잽니다. `.github/workflows/weekly.yml`�
 
 ## 질문별 페이지 다시 만들기
 
-AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `pages()`를 부릅니다. `index.html`을 틀로 써서 `q/*.html`과 첫 화면의 질문 목록을 다시 씁니다. Node.js가 있으면 `node tools/pages-node.cjs`로도 됩니다. `index.html`에서 `<!--top-->`, `<!--fact-->`, `<!--picks-->`, `<!--fresh-->`, `<!--asks-->`, `<!--share-->` 사이와 제목, 설명은 이 도구가 채웁니다. 목록의 시간은 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다.
+AI 답이나 길 자료를 새로 만든 뒤에는 서버를 `-AllowSave`로 켜고 `/tools/build.html`의 콘솔에서 `pages()`를 부릅니다. `index.html`을 틀로 써서 `q/*.html`과 첫 화면의 문장과 질문 링크를 다시 씁니다. Node.js가 있으면 `node tools/pages-node.cjs`로도 됩니다. `index.html`에서 `<!--top-->`, `<!--fact-->`, `<!--picks-->`, `<!--reach-->`, `<!--asks-->`, `<!--share-->` 사이와 제목, 설명은 이 도구가 채웁니다. 목록의 시간은 오전 7시에 일어나 10시에 출발하고, 7시간 이상 잔 사람이 눈 붙이지 않고 갈 때입니다.
 
 ## 폭별로 화면 재기
 
