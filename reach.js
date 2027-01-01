@@ -163,6 +163,13 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   }
   const choose = (id) => { pick = id; mine = true; card(); paint(); };
 
+  // 지도를 받지 못했을 때만 까닭과 단추를 적는다
+  function fell(on) {
+    const p = $('reachfail'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'again'; b.textContent = '다시 불러오기'; b.onclick = shapes;
+    p.replaceChildren(...(on ? ['지도를 불러오지 못했어요. ', b] : []));
+    p.hidden = !on; box.hidden = on;
+  }
   async function shapes() {
     const id = ++job, city = from;
     try {
@@ -170,11 +177,11 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
       if (id !== job) return;
       shape = l; land = r;
       for (const t of list) t.p ??= points(l.v[t.id][0]);
-      $('reachfail').hidden = true; box.hidden = false;
+      fell(false);
       fit();
       try { await document.fonts.load(`700 14px ${FONT}`, list.map((t) => t.short).join('') + data.origins[city]); } catch (e) { /* 기본 글꼴로 적는다 */ }
       if (id === job) run();
-    } catch (e) { if (id === job) { $('reachfail').hidden = false; box.hidden = true; } }
+    } catch (e) { if (id === job) fell(true); }
   }
 
   // who: { from, dep, up, sleep }, no: 잠이 모자라 운전을 말리는 때
@@ -198,13 +205,17 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
     for (const t of list) { t.nap = false; if (t.w > t.to) t.by = t.w; }
     for (const b of $('reachsleep').children) b.setAttribute('aria-pressed', +b.value === who.sleep);
     if (!mine || !list.some((t) => t.id === pick)) pick = (farthest() || list[0]).id;
-    $('reachfresh').hidden = !list.some((t) => t.fresh);
+    if (swap) {
+      const all = list.filter((t) => t.fresh).sort((a, b) => b.ai - a.ai);
+      $('reachfresh').hidden = !all.length;
+      $('reachnew').replaceChildren(...all.flatMap((t, i) => { const a = document.createElement('a'); a.href = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[t.id].e)}`; a.textContent = t.name; return i ? [', ', a] : [a]; }));
+    }
     card();
     count();
     if (near) { if (swap || !list[0].p) shapes(); else run(); sort(); }
   }
 
-  $('reachnew').textContent = news.fresh ? '이번 주 새로 나온 곳' : '지난주보다 추천이 는 곳';
+  $('reachlead').textContent = news.fresh ? '이번 주 새로 나온 곳' : '지난주보다 추천이 는 곳';
   cv.onclick = (e) => {
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, far = (t) => Math.hypot(t.x - x, t.y - y);
     const at = list.filter((t) => t.x !== undefined && far(t) < 32).sort((a, b) => far(a) - far(b));
@@ -214,7 +225,6 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   };
   $('reachpos').oninput = () => choose(list[+$('reachpos').value].id);
   $('reachgo').onclick = () => go(pick);
-  $('reachagain').onclick = shapes;
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); load.soon(); } }, { rootMargin: '900px' }).observe($('reach'));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); near = true; if (list.length) { shapes(); sort(); } } }, { threshold: 0.25 }).observe($('reachframe'));
   new ResizeObserver(() => { if (land && box.clientWidth && Math.abs(box.clientWidth - W) > 1) { fit(); paint(); } }).observe(box);

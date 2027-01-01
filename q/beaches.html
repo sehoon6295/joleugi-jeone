@@ -39,10 +39,10 @@
   <!--/fact-->
 
   <form id="trip" onsubmit="return false">
-    <div class="field"><label for="from">출발지</label><select id="from"></select></div>
+    <div class="field"><label for="from">출발지</label><select id="from"><option>서울</option></select></div>
     <div class="field"><label for="tobtn" id="tolabel">목적지</label><button type="button" id="tobtn" aria-haspopup="dialog" aria-labelledby="tolabel tobtn">강릉 경포</button><select id="to" hidden></select></div>
-    <div class="field"><label for="dep">출발 시각</label><input id="dep" type="time" required></div>
-    <div class="field when"><label for="wake">일어난 시각</label><select id="wakeday" aria-label="일어난 날짜"><option value="-1">어제</option><option value="0" selected>오늘</option></select><input id="wake" type="time"></div>
+    <div class="field"><label for="dep">출발 시각</label><input id="dep" type="time" value="10:00" required></div>
+    <div class="field when"><label for="wake">일어난 시각</label><select id="wakeday" aria-label="일어난 날짜"><option value="-1">어제</option><option value="0" selected>오늘</option></select><input id="wake" type="time" value="07:00"></div>
     <div class="field"><label for="sleep">수면 시간</label><select id="sleep"><option value="7">7시간 이상</option></select></div>
   </form>
   <p id="note" aria-live="polite" hidden></p>
@@ -51,13 +51,13 @@
 
   <section class="road" aria-labelledby="answer">
     <p id="say" aria-live="polite" aria-atomic="true">서울에서 강릉 경포까지 2시간 59분</p>
-    <h2 id="answer" aria-live="polite" aria-atomic="true">길을 살펴보고 있어요</h2>
+    <h2 id="answer" aria-live="polite" aria-atomic="true">내린천휴게소에서 15분 눈 붙이세요</h2>
     <p id="why" aria-live="polite" hidden></p>
-    <button type="button" id="retry" class="again" hidden>다시 불러오기</button>
+    <button type="button" id="retry" class="again" hidden></button>
     <dl id="sum">
-      <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"></dd></div>
+      <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"><b>없음</b> <span>그냥 가면 46분</span></dd></div>
       
-      <div><dt>도착</dt><dd id="sumend"></dd></div>
+      <div><dt>도착</dt><dd id="sumend"><b>오후 1:19</b> <span>멈춤 20분 포함</span></dd></div>
     </dl>
     <button type="button" id="back" hidden><b id="backh"></b><small id="backp"></small></button>
     <button type="button" id="cal" hidden><b>캘린더에 담기</b><small id="calp"></small></button>
@@ -132,7 +132,7 @@
 
   <section id="ai" aria-label="AI 답 자료" hidden>
     <p id="aimsg" role="status"></p>
-    <button type="button" id="aire" class="again">다시 불러오기</button>
+    <button type="button" id="aire" class="again"></button>
   </section>
 
   <footer>
@@ -155,7 +155,7 @@
         <!--maprule--><!--/maprule-->
         <!--rule-->
         <dt>AI 답을 센 기준</dt>
-        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 42곳 중 29곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 42편 중 37편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문 7개에서 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
+        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 42곳 중 29곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 42편 중 37편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 <a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general">단풍 산</a>, <a href="https://www.genrank.com/ko-kr/q/travel-mountains-best-general-2">눈꽃 산</a>, <a href="https://www.genrank.com/ko-kr/q/travel-beaches-best-general">바닷가</a>, <a href="https://www.genrank.com/ko-kr/q/travel-islands-best-general">섬</a>, <a href="https://www.genrank.com/ko-kr/q/travel-parks-best-general-2">국립공원 야영장</a>, <a href="https://www.genrank.com/ko-kr/q/travel-attractions-best-general">관광 명소</a>, <a href="https://www.genrank.com/ko-kr/q/travel-unesco-best-general">세계유산</a> 7개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
         <!--/rule-->
         <dt>돌아오는 길</dt>
         <dd>도착하고 1시간 뒤부터 밤 12시 전까지 30분 간격으로 계산해, 졸리기 쉬운 구간이 없는 가장 늦은 시각을 알립니다. 1시간과 30분은 이 앱이 정했습니다. 여행지에서 걷고 논 피로는 넣지 않았습니다. 캘린더 일정 파일은 이 브라우저에서 만듭니다.</dd>

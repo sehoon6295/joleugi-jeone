@@ -156,7 +156,7 @@ i.drive { background: var(--drive); }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
 [data-busy] :is(#answer, #why, #sum, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
-[data-fail] :is(#go, .show, .near, #sum, #back, #cal, #ai) { display: none; }
+[data-fail] :is(#go, .show, .near, #sum, #back, #cal, #ai, #reach) { display: none; }
 
 /* 쉴 곳 */
 .near { margin-top: 34px; }
@@ -267,7 +267,8 @@ i.drive { background: var(--drive); }
 #reach .key i.ln { background: #e0ab10; }
 #reach .key i { flex: none; }
 #reach .key i.wl { width: 14px; height: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #3d9c7b; }
-#reach .key i.new { background: transparent; border: 2.5px solid #e8683a; width: 11px; height: 11px; }
+#reachfresh { margin-top: 2px; font-size: 13px; line-height: 1.8; color: var(--soft); }
+#reachfresh i { display: inline-block; width: 11px; height: 11px; margin: 0 6px 0 1px; border: 2.5px solid #e8683a; border-radius: 50%; vertical-align: -1px; }
 #reachgo { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; width: 100%; margin-top: 10px; padding: 13px 42px 13px 18px; border: 0; border-radius: 18px; background: var(--panel); text-align: left; line-height: 1.45; }
 #reachgo::after { content: ""; position: absolute; right: 19px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 #reachgo small { color: var(--soft); font-size: 13px; }

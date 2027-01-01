@@ -299,5 +299,13 @@
     return (me && mates(said, id, slug).map((m) => { const r = routeOf(m.id), b = r && better(me, r, who); return b && { ...m, ...b, r }; }).filter(Boolean)
       .sort((a, b) => b.own - a.own || b.same - a.same || a.left - b.left || b.n - a.n || b.r.min - a.r.min)[0]) || null;
   }
-  global.Engine = { mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  // 이번 주에 새로 나온 목적지. 없는 주에는 지난주보다 추천이 많이 는 3곳. count: 그 가운데 길을 계산해 둔 곳의 수
+  function newcomers(said, data) {
+    const road = (p) => data.routes[`${data.places[p] && data.places[p].jeju ? 'jeju' : 'seoul'}-${p}`], up = said.risen || {}, more = (p) => said.places[p].n - up[p];
+    const count = (said.fresh || []).filter(road).length;
+    if (count) return { ids: said.fresh, count, fresh: true };
+    const ids = Object.keys(up).filter((p) => road(p) && said.places[p]).sort((p, q) => more(q) - more(p)).slice(0, 3);
+    return { ids, count: ids.length, fresh: false };
+  }
+  global.Engine = { newcomers, mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

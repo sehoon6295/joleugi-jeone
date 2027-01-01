@@ -103,7 +103,7 @@ function makePages({ template, conf, said, data }) {
   // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
   const rule = () => `
         <dt>AI 답을 센 기준</dt>
-        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문 ${asks.length}개에서 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
+        <dd>질문별 목록의 졸음과 졸리기 쉬운 곳을 추천한 답의 수는 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상이고, AI 답 ${said.words.total}편 중 ${risky}편이 그런 곳을 하나라도 추천했습니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 ${asks.map((a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">${esc(a.label)}</a>`).join(', ')} ${asks.length}개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
         `;
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
@@ -132,26 +132,58 @@ function makePages({ template, conf, said, data }) {
   // 스크립트가 돌기 전에도 AI 답 옆 링크가 그 질문으로 가게 한다
   const link = (html, slug, id) => html.replace(/(<a id="matelink" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`);
 
+  // 스크립트가 돌기 전에도 결과가 보이게, WHO(오전 7시에 일어나 10시에 출발, 7시간 이상 수면)일 때의 값을 적어 둔다.
+  // 고르는 칸에도 같은 조건이 적혀 있다. 앱이 켜지면 지금 시각으로 다시 계산한 값으로 바뀐다(app.js 의 drawSummary, reach.js 의 card 와 같은 말).
+  const fill = (html, id, body) => {
+    const re = new RegExp(`(<(\\w+)[^>]* id="${id}"[^>]*>)[\\s\\S]*?(</\\2>)`);
+    if (!re.test(html)) throw new Error(`index.html 에 #${id} 가 없습니다`);
+    return html.replace(re, (_, a, tag, b) => `${a}${body}${b}`);
+  };
+  const time = (t) => `${t % 1440 < 720 ? '오전' : '오후'} ${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+  const napOf = (r) => { const at = Engine.plan(r, WHO); return { at, plain: Engine.strain(r, WHO), left: Engine.score(r, WHO, at) }; };
+  const first = (html, id, from) => {
+    const r = data.routes[`${from}-${id}`][0], { at, plain, left } = napOf(r), n = at.length, long = (m) => dur(m).replace(' ', '&nbsp;');
+    const names = r.rests.filter((x) => at.includes(x[0])).map((x) => esc(x[1])), times = ['', '한 번', '두 번', '세 번', '네 번', '다섯 번'][n] || `${n}번`;
+    const answer = left ? `${n ? `${times} 눈 붙여도` : '가는 길에'} ${long(left)}은 졸릴 수 있어요` : n ? `${names[0]}${n === 1 ? '에서 15분' : `부터 ${times}`} 눈 붙이세요` : '졸리기 쉬운 구간이 없어요';
+    const two = (b, small) => `<b>${b}</b> <span>${small}</span>`;
+    html = fill(html, 'from', `<option>${esc(data.origins[from])}</option>`);
+    html = fill(html, 'answer', answer);
+    html = fill(html, 'sumdrive', two(left ? dur(left) : '없음', plain ? `그냥 가면 ${long(plain)}` : '눈 안 붙여도 돼요'));
+    return fill(html, 'sumend', two(time(WHO.dep + r.min + n * Engine.REST), n ? `멈춤 ${dur(n * Engine.REST)} 포함` : '멈춤 없음'));
+  };
+  // 졸음 지도의 수와 고른 곳, 이번 주 새 목적지. 지도 그림은 reach.js 가 그린다
+  const mapped = (html) => {
+    const all = Object.keys(said.places).map((id) => ({ id, r: (data.routes[`seoul-${id}`] || [])[0], ai: said.places[id] })).filter((t) => t.r);
+    const ok = all.filter((t) => !Engine.strain(t.r, WHO)), nap = all.filter((t) => !ok.includes(t)).filter((t) => { const { at, left } = napOf(t.r); return at.length && left <= Engine.REST; });
+    const far = [...ok].sort((a, b) => b.r.min - a.r.min || b.ai.n - a.ai.n)[0], news = Engine.newcomers(said, data);
+    const fresh = all.filter((t) => news.ids.includes(t.id)).sort((a, b) => b.ai.n - a.ai.n || a.r.min - b.r.min);
+    const put = { reachsay: `서울에서 오전 10시에 떠날 때, AI 추천 여행지 ${all.length}곳`, reachn1: `${ok.length}곳`, reachn2: `${nap.length}곳`, reachn3: `${all.length - ok.length - nap.length}곳`,
+      reachlead: news.fresh ? '이번 주 새로 나온 곳' : '지난주보다 추천이 는 곳', reachnew: fresh.map((t) => spot(t.id, data.places[t.id].name)).join(', ') };
+    if (far) Object.assign(put, { reachtag: '쉬지 않고 가장 멀리 갈 수 있는 곳', reachname: esc(data.places[far.id].name), reachtime: dur(far.r.min), reachai: `${esc(far.ai.group)}, AI 답 ${far.ai.total}편 중 ${far.ai.n}편 추천`, reachsrc: `GenRank.com ${esc(data.places[far.id].name)}` });
+    html = Object.entries(put).reduce((h, [id, v]) => fill(h, id, v), html);
+    return far ? html.replace(/(<a id="reachsrc" href=")[^"]*/, (_, a) => `${a}https://www.genrank.com/ko-kr/e/${encodeURIComponent(far.ai.e)}`) : html;
+  };
+
   const out = {};
   template = put(template, 'rule', rule());
-  let home = head(template, '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 확인하고, 눈 붙일 휴게소나 졸음쉼터를 정합니다.', '', 'home');
+  let home = head(mapped(template), '졸기 전에: 여행 가는 길, 어디서 졸릴까', '이번 주 AI가 추천한 여행지까지 가는 길에서 졸리기 쉬운 구간을 출발 전에 확인하고, 눈 붙일 휴게소나 졸음쉼터를 정합니다.', '', 'home');
   home = put(home, 'fact', homeLine());
   home = put(put(home, 'week', week), 'asks', chips());
   const start = startOf({ asks, said, data });
-  home = link(goal(say(home, start, 'seoul'), start), said.places[start].slug, start).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
+  home = link(goal(first(say(home, start, 'seoul'), start, 'seoul'), start), said.places[start].slug, start).replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${start}">`);
   out['index.html'] = home;
 
   for (const a of asks) {
     const title = `${a.label} 가는 길, 얼마나 졸릴까`, { land } = a;
-    const first = a.fact ? a.fact.top : [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 맨 위에서 말한 곳. 없으면 가장 많이 추천된 곳
+    const main = a.fact ? a.fact.top : [...(land.length ? land : a.spots)].sort((p, q) => q.n - p.n || q.all - p.all)[0]; // 처음 보여 줄 곳: 맨 위에서 말한 곳. 없으면 가장 많이 추천된 곳
     let h = head(template, `${title} | 졸기 전에`, `“${a.q.title}”에 AI가 추천한 곳까지 가는 길. ${lead(a)}`.trim(), `q/${a.file}.html`, a.file);
-    h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${first.id}">`)
+    h = h.replace(/<html lang="ko"[^>]*>/, `<html lang="ko" data-to="${main.id}">`)
       .replace('href="style.css"', 'href="../style.css"').replace('href="layout.css"', 'href="../layout.css"').replace('src="engine.js"', 'src="../engine.js"').replace('src="app.js"', 'src="../app.js"');
     h = put(h, 'top', `
     <p class="home"><a href="../">졸기 전에</a></p>
     <h1>${esc(title).replace('가는 길', '가는&nbsp;길')}</h1>
       `);
-    h = link(put(h, 'fact', factLine(a)), a.slug, first.id);
+    h = link(put(h, 'fact', factLine(a)), a.slug, main.id);
     // 맨 위에서 이미 비교했으면 되풀이하지 않고, 비교할 짝이 없는 질문에만 한 줄로 알린다
     const note = [!a.fact && lead(a), a.near.length && `${esc(josa(a.near.join(', '), '은', '는'))} 서울에서 가까워 뺐습니다.`].filter(Boolean).join(' ');
     h = put(h, 'picks', `
@@ -163,7 +195,7 @@ ${note ? `    <p>${note}</p>\n` : ''}    <ul class="list">${a.spots.map((s) => r
   </section>
   `);
     h = put(put(put(h, 'reach', ''), 'maprule', ''), 'asks', askList(a)); // 졸음 지도는 첫 화면에만 둔다
-    out[`q/${a.file}.html`] = goal(say(h, first.id, first.from), first.id);
+    out[`q/${a.file}.html`] = goal(first(say(h, main.id, main.from), main.id, main.from), main.id);
   }
   if (conf.site) out['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', ...asks.map((a) => `q/${a.file}.html`)].map((p) => `  <url><loc>${esc(site + p)}</loc><lastmod>${said.week}</lastmod></url>`).join('\n')}\n</urlset>\n`;
   return out;

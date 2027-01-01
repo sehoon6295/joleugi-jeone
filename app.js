@@ -543,7 +543,7 @@
     drawMate();
   }
   // 이번 주 AI 답을 센 값(data/genrank.json, api/genrank.js 가 만든다)을 받지 못했을 때만 알린다
-  function drawAI() { $('ai').hidden = !!said; $('aimsg').textContent = said ? '' : SAY.ai; }
+  function drawAI() { $('ai').hidden = !!said; $('aimsg').textContent = said ? '' : SAY.ai; $('aire').textContent = said ? '' : '다시 불러오기'; }
   // AI 답만 받지 못했을 때 그것만 다시 받는다
   async function askAgain() {
     const busyNow = () => document.documentElement.hasAttribute('data-busy');
@@ -787,14 +787,7 @@
   }
   // ---- 졸음 지도 (reach.js): 첫 화면 아래. 위에서 고른 시각과 수면 시간을 그대로 쓴다 ----
   let reach = null;
-  // 이번 주에 새로 나온 목적지. 없는 주에는 지난주보다 추천이 많이 는 3곳. count: 그 가운데 길을 계산해 둔 곳의 수
-  function newcomers() {
-    const road = (p) => data.routes[`${data.places[p] && data.places[p].jeju ? 'jeju' : 'seoul'}-${p}`], up = said.risen || {}, more = (p) => said.places[p].n - up[p];
-    const count = (said.fresh || []).filter(road).length;
-    if (count) return { ids: said.fresh, count, fresh: true };
-    const ids = Object.keys(up).filter((p) => road(p) && said.places[p]).sort((p, q) => more(q) - more(p)).slice(0, 3);
-    return { ids, count: ids.length, fresh: false };
-  }
+  const newcomers = () => Engine.newcomers(said, data);
   function drawReach() {
     if (!$('reach')) return;
     $('reach').hidden = home || !said; // 돌아오는 길에서는 쓸 일이 없다
@@ -924,13 +917,14 @@
 
   async function start() {
     const now = new Date();
-    $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     // 늦으면 늦다고 말하고, 받지 못하면 그 자리에서 다시 받게 한다
-    const fell = (on) => { $('retry').hidden = !on; $('trip').inert = on; document.documentElement.toggleAttribute('data-fail', on); }; // 받지 못하면 빈 칸들은 숨긴다
+    const fell = (on) => { $('retry').hidden = !on; $('retry').textContent = on ? '다시 불러오기' : ''; $('trip').inert = on; document.documentElement.toggleAttribute('data-fail', on); }; // 받지 못하면 빈 칸들은 숨긴다
+    // 받는 동안에는 HTML에 미리 적어 둔 결과(tools/pages.js 의 first)를 그대로 보여 준다. 늦거나 다시 받을 때만 지운다
+    const wait = () => { $('answer').textContent = '길을 살펴보고 있어요'; $('sumdrive').textContent = $('sumend').textContent = ''; };
+    if (!$('retry').hidden) wait();
     fell(false);
-    $('answer').textContent = '길을 살펴보고 있어요';
     $('why').hidden = true;
-    const slow = setTimeout(() => { $('say').textContent = SAY.slow; }, 4000);
+    const slow = setTimeout(() => { wait(); $('say').textContent = SAY.slow; }, 4000);
     try { data = await getJson('data/routes.json', 30000, SAY.retry); } catch (e) {
       clearTimeout(slow);
       $('answer').textContent = SAY.routes;
@@ -941,6 +935,7 @@
     }
     try { said = await getJson('data/genrank.json', 8000, ''); } catch (e) { said = null; }
     clearTimeout(slow);
+    $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     $('aire').onclick = askAgain;
     const old = kept();
     if (old) { lastFrom = old.from; sleep = old.sleep; trip = old.trip || null; seenWeek = old.week || null; }
