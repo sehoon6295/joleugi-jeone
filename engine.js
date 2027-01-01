@@ -299,8 +299,5 @@
     return (me && mates(said, id, slug).map((m) => { const r = routeOf(m.id), b = r && better(me, r, who); return b && { ...m, ...b, r }; }).filter(Boolean)
       .sort((a, b) => b.own - a.own || b.same - a.same || a.left - b.left || b.n - a.n || b.r.min - a.r.min)[0]) || null;
   }
-  // 100분 넘게 달린 뒤에 길이 얼마나 단조로운지(0~100)
-  const dullLate = (r) => { const m = r.mono.slice(100); return m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0; };
-
-  global.Engine = { mates, easier, dullLate, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

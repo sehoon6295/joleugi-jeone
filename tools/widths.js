@@ -21,7 +21,7 @@ async function widths(sizes = [[320, 568], [360, 740], [375, 667], [390, 844], [
     const row = {
       page: back ? '돌아오는 길' : page.includes('/q/') ? '질문 페이지' : '첫 화면', width: w, height: h,
       over: all('main *').filter((e) => !e.closest('#stage, svg, #rests > li') && e.getBoundingClientRect().right > w + 0.5).length + Math.max(0, d.documentElement.scrollWidth - w),
-      hit: Math.min(...all('button, select, input, #golink, .list li > a, .pairs a.to, summary').map((e) => Math.round(e.getBoundingClientRect().height))),
+      hit: Math.min(...all('button, select, input, #golink, .list li > a, summary').map((e) => Math.round(e.getBoundingClientRect().height))),
       font: Math.min(...all('main *').filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map(size)),
       h1: size(d.querySelector('h1')), trip: end('trip'), answer: end('answer'), back: end('back'), cal: end('cal'), stage: end('stage'),
     };

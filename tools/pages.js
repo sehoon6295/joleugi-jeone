@@ -77,15 +77,11 @@ function makePages({ template, conf, said, data }) {
       <li><a href="${a.file}.html" data-ask="${a.slug}"><b>${esc(a.label)}</b><small>“${esc(a.q.title)}”</small></a></li>`).join('')}
     </ul>
   `;
-  const other = asks.filter((a) => a.fact && a.fact.same);
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
   // 여러 줄이 이어지는 목록에서는 링크를 짧게 적는다. 질문은 그 페이지에 온전히 나온다
   const brief = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}" aria-label="GenRank.com 원문, ${esc(a.q.title)}">GenRank.com 원문</a>`;
   // 그 장소의 GenRank 페이지
   const spot = (id, text) => (said.places[id] && said.places[id].e ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e)}">${esc(text)}</a>` : esc(text));
-  // 가는 시간이 비슷한데 차이 나는 까닭. 오래 달린 뒤의 길이 뚜렷이 더 단조로울 때만 말한다.
-  const late = (s) => Engine.dullLate(data.routes[`${s.from}-${s.id}`][0]);
-  const why = ({ top, to }) => (late(top) - late(to) >= 15 ? ` ${esc(top.name)} 길은 오래 달린 뒤에도 곧게 이어져요.` : '');
   // 첫 화면 맨 위 문장: AI 답 원문에 운전이나 졸음이라는 말이 나온 수가 먼저이고, 앱이 계산한 졸리기 쉬운 곳의 수는 그 뒤에 따로 적는다
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
   // 졸리기 쉬운 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
@@ -124,27 +120,16 @@ function makePages({ template, conf, said, data }) {
   </section>
   `;
   };
-  // 첫 화면 아래쪽: 질문마다 가는 시간이 비슷한 곳끼리 견준다. 매주 새 답으로 다시 센다.
+  // 첫 화면 아래쪽: 질문마다 졸음이 가장 짧은 목적지. 매주 새 답으로 다시 센다.
   const facts = () => {
     // "변산 고사포 야영장"처럼 질문 이름과 겹치는 끝말은 뺀다
     const short = (name, label) => { const w = name.split(' '); return w.length > 1 && label.split(' ').includes(w[w.length - 1]) ? w.slice(0, -1).join(' ') : name; };
-    const rest = asks.filter((a) => !other.includes(a));
-    const pair = (a) => {
-      const { top, to } = a.fact, d = Math.abs(top.min - to.min), max = Math.max(top.all, to.all);
-      return `
-      <li><a class="to" href="q/${a.file}.html" data-ask="${a.slug}" data-to="${to.id}" data-from="${to.from}"><h3>${esc(a.label)}</h3><p>가는 시간은 ${d ? `${d}분 차이` : '같아요'}${d ? '예요' : ''}.${why({ top: { ...top, name: short(top.name, a.label) }, to })}</p>
-        <div class="bars">${[top, to].map((s) => `<b>${esc(short(s.name, a.label))}</b>${bar(s, max)}<em>${care(s)}</em>`).join('')}</div></a>
-        <p class="src">${brief(a)}, ${[top, to].map((s) => spot(s.id, short(s.name, a.label))).join(', ')}</p></li>`;
-    };
     return `
-    <h2>${other.length ? '가는 시간은 비슷한데, 졸음은 짧은 목적지' : '종류별로 졸음이 가장 짧은 목적지'}</h2>${other.length ? `
-    <p>질문 ${asks.length}개 중 ${other.length}개에서, 가장 많이 추천된 곳과 가는 시간은 비슷하면서 졸음은 짧은 곳을 찾았습니다. 서울에서 오전 10시에 출발할 때입니다.</p>
-    <ul class="pairs">${other.map(pair).join('')}
-    </ul>${rest.length ? '\n    <h3 class="more">종류별로 졸음이 가장 짧은 목적지</h3>' : ''}` : ''}${rest.length ? `
-    <ul class="list">${rest.map((a) => [a, a.best || a.spots[0]]).map(([a, s]) => `
+    <h2>종류별로 졸음이 가장 짧은 목적지</h2>
+    <ul class="list">${asks.map((a) => [a, a.best || a.spots[0]]).map(([a, s]) => `
       <li><a href="q/${a.file}.html" data-ask="${a.slug}" data-to="${s.id}" data-from="${s.from}"><b>${esc(s.name)}</b><span class="care">${care(s)}</span><small>${esc(a.label)}, ${s.from === 'jeju' ? `${data.origins.jeju}에서 ` : ''}${dur(s.min)}, AI 답 ${a.q.total}편 중 ${s.n}편 추천</small></a><p class="src">${brief(a)}, ${spot(s.id, short(s.name, a.label))}</p></li>`).join('')}
-    </ul>` : ''}
-    <p class="src">${other.length ? '' : '서울에서 오전 10시에 출발할 때입니다. '}AI 답 ${said.words.total}편 중 ${risky}편은 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천했습니다. ${week}</p>
+    </ul>
+    <p class="src">서울에서 오전 10시에 출발할 때입니다. AI 답 ${said.words.total}편 중 ${risky}편은 졸리기 쉬운 시간이 5분 이상인 곳을 하나라도 추천했습니다. ${week}</p>
   `;
   };
   // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
@@ -177,8 +162,7 @@ function makePages({ template, conf, said, data }) {
   const goal = (html, id) => html.replace(/(<button[^>]*id="tobtn"[^>]*>)[^<]*/, (_, a) => `${a}${esc(data.places[id].name)}`);
 
   // 스크립트가 돌기 전에도 AI 답 옆 링크가 그 질문으로 가게 한다
-  const link = (html, slug, id) => html.replace(/(<a id="(?:mate|ai)link" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`)
-    .replace(/<a id="aispot"[^>]*>[^<]*/, () => `<a id="aispot" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e || '')}">${esc(data.places[id].name)}`);
+  const link = (html, slug, id) => html.replace(/(<a id="matelink" href=")[^"]*/g, (_, a) => `${a}https://www.genrank.com/ko-kr/q/${slug}`);
 
   const out = {};
   template = put(template, 'rule', rule());
