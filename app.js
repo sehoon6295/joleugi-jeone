@@ -358,9 +358,11 @@
   }
 
   // ---- 말 ----
+  // 결론 위의 한 줄. 출발지와 목적지는 위의 칸에, 걸리는 시간은 도착 밑에 있어 평소에는 화면 읽어 주는 기능에만 들린다. 늦거나 실패했을 때는 보인다
+  function tell(text, quiet) { const e = $('say'); if (e.textContent !== text) e.textContent = text; e.classList.toggle('hide', !!quiet); }
   function drawSummary(l, h) {
     const s = `${startName()}에서 ${endName()}까지 ${dur(route.min)}`;
-    if ($('say').textContent !== s) $('say').textContent = s;
+    tell(s, true);
    const put = (id, strong, more) => { const b = document.createElement('b'), e = document.createElement('span'); b.textContent = strong; e.textContent = more; $(id).replaceChildren(b, ' ', e); };
     const plain = stops.size ? strain(route) : 0, left = total(h.drive); // 눈 붙이지 않을 때와 붙일 때의 졸음
     const names = route.rests.filter((r) => stops.has(r[0])).map((r) => r[1]), n = names.length;
@@ -378,7 +380,7 @@
     $('why').hidden = noGo() || !short;
     $('why').textContent = still;
     put('sumdrive', left ? dur(left) : '없음', sleep < TOO_LITTLE ? '잠이 모자라요' : upTooLong() ? '너무 오래 깨어 있어요' : plain ? `그냥 가면 ${dur(plain).replace(' ', '\u00a0')}` : left ? `${clock(h.drive[0].a)}부터` : '눈 안 붙여도 돼요');
-   put('sumend', clock(route.min), n ? `멈춤 ${dur(n * REST)} 포함` : '멈춤 없음');
+   put('sumend', clock(route.min), `${dur(route.min)}${n ? ` + 멈춤 ${dur(n * REST)}` : ', 멈춤 없음'}`);
   }
  // 졸음: 수면 시간과 출발 시각에 맞춰 졸리기 전에 눈 붙일 곳을 고른다. 눈을 붙여도 풀 수 없을 때는 고르지 않는다.
   // 한 번 그릴 때 여러 번 묻는다. 같은 길과 시각이면 앞서 구한 것을 쓴다.
@@ -642,7 +644,9 @@
     remember(day);
     $('calp').textContent = SAY.cal;
   }
+  // 돌아올 때 칸은 가는 길을 다 본 뒤에 나온다. 돌아오는 길을 볼 때는 되돌아가는 단추라 결론 바로 밑에 둔다
   function showHome() {
+    (home ? document.querySelector('.road') : $('later')).append($('back'), $('cal'));
     document.documentElement.toggleAttribute('data-home', home);
     document.querySelector('label[for="from"]').textContent = home ? '목적지' : '출발지';
     $('tolabel').textContent = home ? '출발지' : '목적지';
@@ -687,13 +691,13 @@
   }
 
   // ---- 내 위치에서 출발 ----
-  let here = null, rests = null, job = 0, lastFrom = 'seoul';
+  let here = null, rests = null, job = 0, lastFrom = 'seoul', stale = false; // stale: 수면 시간이 지난번에 고른 값이다
   const NOTE = '내 위치는 약 100m 단위로 뭉뚱그려 길찾기 서버(OSRM)에 보내고, 이 앱에는 저장하지 않아요.';
   function note(text, bad) { const n = $('note'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('bad', !!bad); }
   function busy(on, text) {
     document.querySelectorAll('.road, .show, .near, #go, #mate').forEach((e) => { e.inert = on; });
     document.documentElement.toggleAttribute('data-busy', on);
-    if (on) $('say').textContent = text;
+    if (on) tell(text);
   }
   const locate = () => new Promise((ok, no) => {
     if (!navigator.geolocation) { no(fail('이 브라우저에서는 위치를 쓸 수 없어요.')); return; }
@@ -780,6 +784,8 @@
       : upTooLong() ? `${woke} 가는 길에 20시간 넘게 깨어 있게 돼요.`
       : up >= LONG_UP ? `${short ? '' : '되도록 자고 출발하세요. '}${woke} 출발할 때 벌써 ${Math.floor(up / 60)}시간째 깨어 있어 졸리고, 눈을 붙여도 졸음이 잠깐 줄 뿐이에요.`
       : `${woke} ${hm(wakeMin() + LONG_UP)}부터 깨어 있은 지 16시간이 넘어 더 졸려요.`;
+    $('whendep').textContent = hm(depMin()); $('whenday').textContent = wakeMin() < 0 ? '어제 기상' : '기상'; $('whenwake').textContent = hm(wakeMin()); $('whensleep').textContent = $('sleep').selectedOptions[0].text;
+    $('whenlast').textContent = stale ? '지난번 수면' : '수면'; document.querySelector('label[for="sleep"]').textContent = stale ? '지난번 수면 시간' : '수면 시간';
     $('tobtn').textContent = $('to').selectedOptions[0].text;
     $('tobtn').classList.toggle('long', $('tobtn').textContent.length > 5);
     drawSummary(l, h); drawBack(); drawMate(); drawCompare(); drawScene(l, h); drawRests(h); drawAI(); drawReach(); feed();
@@ -924,11 +930,11 @@
     if (!$('retry').hidden) wait();
     fell(false);
     $('why').hidden = true;
-    const slow = setTimeout(() => { wait(); $('say').textContent = SAY.slow; }, 4000);
+    const slow = setTimeout(() => { wait(); tell(SAY.slow); }, 4000);
     try { data = await getJson('data/routes.json', 30000, SAY.retry); } catch (e) {
       clearTimeout(slow);
       $('answer').textContent = SAY.routes;
-      $('say').textContent = e.say;
+      tell(e.say);
       fell(true);
       $('retry').onclick = start;
       return;
@@ -938,7 +944,7 @@
     $('dep').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     $('aire').onclick = askAgain;
     const old = kept();
-    if (old) { lastFrom = old.from; sleep = old.sleep; trip = old.trip || null; seenWeek = old.week || null; }
+    if (old) { lastFrom = old.from; sleep = old.sleep; stale = true; trip = old.trip || null; seenWeek = old.week || null; }
     $('sleep').replaceChildren(...Array.from({ length: FULL + 1 }, (_, h) => new Option(`${h}시간${h === FULL ? ' 이상' : ''}`, h, h === sleep, h === sleep)));
     $('from').replaceChildren(new Option('내 위치', 'here'), ...Object.entries(data.origins).map(([k, v]) => new Option(v, k)));
     $('from').value = lastFrom;
@@ -966,11 +972,13 @@
     $('dep').onchange = () => { if (!document.documentElement.hasAttribute('data-busy')) render(); };
     for (const id of ['wakeday', 'wake']) $(id).addEventListener('change', () => { if (before) before.kept = true; }); // 돌아오는 길에서 고친 기상 시각은 그대로 둔다
     $('back').onclick = () => {
-      if (home) { goAway(); pickRoute(0); goTop('trip'); }
-      else if (backOf($('to').value)) { goHome(false); goTop('trip'); }
+      if (home) { goAway(); pickRoute(0); goTop('trip'); $('back').focus({ preventScroll: true }); }
+      else if (backOf($('to').value)) { goHome(false); goTop('trip'); $('back').focus({ preventScroll: true }); }
       else { $('backp').textContent = '다시 불러오고 있어요'; askBack(); }
     };
     $('cal').onclick = saveCal;
+    // 좁은 화면에서는 시각과 수면 시간을 한 줄로 접어 둔다(layout.css)
+    $('when').onclick = () => $('when').setAttribute('aria-expanded', $('trip').classList.toggle('open'));
     $('golink').addEventListener('click', leaveNow);
     // 지도에서 수면 시간을 바꾸면 위의 칸도 함께 바뀐다. 위쪽 길이가 달라져도 누른 자리는 그대로 둔다
     if ($('reachsleep')) $('reachsleep').onclick = (e) => {
@@ -996,7 +1004,7 @@
     $('nonap').onclick = () => compare(false);
     $('crashbtn').onclick = () => compare(true);
     for (const k of ['ride', 'map']) $(`v-${k}`).onclick = () => { if (wreck >= 0) halt(); look(k); moveCar(); };
-    $('sleep').onchange = () => { sleep = +$('sleep').value; keep(); if ($('from').value !== 'here') note(''); if (!document.documentElement.hasAttribute('data-busy')) render(); };
+    $('sleep').onchange = () => { sleep = +$('sleep').value; stale = false; keep(); if ($('from').value !== 'here') note(''); if (!document.documentElement.hasAttribute('data-busy')) render(); };
     let downX = 0;
     const drag = (e) => {
       const press = e.type === 'pointerdown';
@@ -1015,8 +1023,8 @@
     pickRoute(0);
     if (old) {
       // 지난번에 본 뒤로 새 주의 답이 나왔으면 새 목적지가 있다고 알린다
-      const same = $('from').value === old.from && $('to').value === old.to, news = said && seenWeek && seenWeek !== said.week ? $('reach') && newcomers() : null;
-      note(`${same ? `지난번에 고른 ${placeName()} 길이에요.` : '수면 시간은 지난번 값이에요.'} ${news && news.count ? (news.fresh ? `새 목적지도 ${news.count}곳 나왔어요.` : `추천이 는 목적지도 ${news.count}곳 있어요.`) : '오늘 잔 시간으로 바꿔 주세요.'}`);
+      const news = said && seenWeek && seenWeek !== said.week ? $('reach') && newcomers() : null;
+      if (news && news.count) note(news.fresh ? `이번 주에 새 목적지가 ${news.count}곳 나왔어요.` : `지난주보다 추천이 는 목적지가 ${news.count}곳 있어요.`);
       if (said && !$('picks')) try { localStorage.setItem(KEEP, JSON.stringify({ ...old, week: said.week })); } catch (e) { /* 저장을 막아 둔 브라우저 */ }
     }
     // 캘린더 알림(?back=1)으로 열었거나, 오늘 떠나서 도착할 시각이 지났으면 집으로 가는 길을 먼저 보여 준다

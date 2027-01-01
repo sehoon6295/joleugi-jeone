@@ -26,6 +26,7 @@ h3 { font-size: 18px; line-height: 1.4; font-weight: 700; letter-spacing: -.015e
 a { color: inherit; text-underline-offset: 3px; }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
+:is(button, .chips a, #golink):active { filter: brightness(.94); }
 :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 [data-touch] :focus-visible { outline: 0; }
 [hidden] { display: none !important; }
@@ -33,7 +34,7 @@ button { cursor: pointer; }
 .src { font-size: 13px; line-height: 1.5; color: var(--soft); }
 .home { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--soft); }
 .home a { text-decoration: none; }
-header p:not(.home) { margin-top: 4px; color: var(--soft); }
+header p:not(.home) { margin-top: 4px; }
 
 /* 고르는 칸: 고속도로 표지판 */
 #trip { position: relative; display: grid; grid-template-columns: repeat(24, 1fr); margin-top: 16px; padding: 6px; border-radius: 18px; background: var(--sign); color: var(--signin); }
@@ -57,6 +58,12 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 #tobtn { height: 78px; padding: 30px 34px 10px 10px; overflow: hidden; font-size: 22px; font-weight: 700; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
 #tobtn.long { font-size: 16px; line-height: 1.2; white-space: normal; padding-right: 32px; }
 .field:nth-child(3) input { padding-left: 4px; }
+/* 출발, 기상, 수면을 한 줄로 접은 칸. 누르면 아래에 고르는 칸이 펼쳐진다 */
+#when { position: relative; display: none; grid-column: 1 / -1; justify-content: space-between; gap: 0 8px; margin: 0 14px; min-height: 60px; padding: 8px 30px 8px 4px; border: 0; border-radius: 12px; background: transparent; text-align: left; line-height: 1.4; }
+#when small { display: block; font-size: 13px; color: var(--signsoft); }
+#when b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#when em { display: none; font-style: normal; font-size: 15px; font-weight: 600; }
+#when::after { content: ""; position: absolute; right: 6px; bottom: 19px; width: 7px; height: 7px; border: solid var(--signsoft); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
 /* 일어난 시각은 날짜(어제·오늘)를 고르고 그 옆에서 시각을 고른다 */
 .field.when select { flex: none; width: 60px; padding-left: 10px; padding-right: 0; }
 .field.when input { position: relative; flex: 1; padding-left: 0; padding-right: 0; }
@@ -82,7 +89,7 @@ header p:not(.home) { margin-top: 4px; color: var(--soft); }
 #answer { margin-top: 1px; min-height: 1.34em; }
 #answer.warn { color: var(--warn); }
 #why { margin-top: 4px; font-size: 15px; color: var(--soft); }
-#sum { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 14px; }
+#sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); margin-top: 14px; }
 #sum div { min-width: 0; padding: 0 8px 0 12px; border-left: 1px solid var(--line); }
 #sum div:first-child { padding-left: 0; border-left: 0; }
 #sum dd { min-height: 46px; }
@@ -119,7 +126,7 @@ i.drive { background: var(--drive); }
 .tag.end { background: #c93f28; }
 .tag.top { background: rgba(255, 255, 255, .92); color: #1d2b22; font-size: 13px; font-weight: 600; }
 /* 졸다가 사고가 난 뒤 */
-#crash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 24px 74px; background: rgba(9, 13, 11, .74); color: #fff; text-align: center; animation: fade .5s ease-out; }
+#crash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 24px 74px; background: rgba(9, 13, 11, .82); color: #fff; text-align: center; animation: fade .5s ease-out; }
 #crash b { font-size: 21px; line-height: 1.35; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; }
 #crash p { max-width: 24em; margin-top: 4px; font-size: 15px; line-height: 1.5; text-wrap: balance; }
 #crashbtn { min-height: 46px; margin-top: 12px; padding: 0 20px; border: 0; border-radius: 23px; background: #fff; color: #1d2b22; font-weight: 700; }
@@ -203,7 +210,7 @@ i.drive { background: var(--drive); }
 #pick[open] { display: flex; flex-direction: column; animation: up .22s ease-out; }
 #pick::backdrop { background: rgba(10, 16, 13, .5); }
 @keyframes up { from { transform: translateY(28px); } }
-@media (prefers-reduced-motion: reduce) { #pick[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #pick[open], .field, #when { animation: none !important; } }
 .pickhead { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 20px; }
 .pickhead h2 { font-size: 20px; }
 #pickx { position: relative; width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; }
@@ -267,8 +274,8 @@ i.drive { background: var(--drive); }
 #reach .key i.ln { background: #e0ab10; }
 #reach .key i { flex: none; }
 #reach .key i.wl { width: 14px; height: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #3d9c7b; }
-#reachfresh { margin-top: 2px; font-size: 13px; line-height: 1.8; color: var(--soft); }
-#reachfresh i { display: inline-block; width: 11px; height: 11px; margin: 0 6px 0 1px; border: 2.5px solid #e8683a; border-radius: 50%; vertical-align: -1px; }
+#reachfresh { position: relative; margin-top: 2px; padding-left: 19px; font-size: 13px; line-height: 1.8; color: var(--soft); }
+#reachfresh i { position: absolute; left: 1px; top: 6px; width: 11px; height: 11px; border: 2.5px solid #e8683a; border-radius: 50%; }
 #reachgo { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; width: 100%; margin-top: 10px; padding: 13px 42px 13px 18px; border: 0; border-radius: 18px; background: var(--panel); text-align: left; line-height: 1.45; }
 #reachgo::after { content: ""; position: absolute; right: 19px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 #reachgo small { color: var(--soft); font-size: 13px; }

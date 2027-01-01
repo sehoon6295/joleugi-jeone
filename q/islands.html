@@ -44,23 +44,22 @@
     <div class="field"><label for="dep">출발 시각</label><input id="dep" type="time" value="10:00" required></div>
     <div class="field when"><label for="wake">일어난 시각</label><select id="wakeday" aria-label="일어난 날짜"><option value="-1">어제</option><option value="0" selected>오늘</option></select><input id="wake" type="time" value="07:00"></div>
     <div class="field"><label for="sleep">수면 시간</label><select id="sleep"><option value="7">7시간 이상</option></select></div>
+    <button type="button" id="when" aria-expanded="false"><span><small>출발</small><b id="whendep">오전 10:00</b></span><span><small id="whenday">기상</small><b id="whenwake">오전 7:00</b></span><span><small id="whenlast">수면</small><b id="whensleep">7시간 이상</b></span><em>접기</em></button>
   </form>
   <p id="note" aria-live="polite" hidden></p>
   <p id="sleepmsg" aria-live="polite" hidden></p>
   <p id="wakemsg" aria-live="polite" hidden></p>
 
   <section class="road" aria-labelledby="answer">
-    <p id="say" aria-live="polite" aria-atomic="true">서울에서 군산 선유도까지 3시간 12분</p>
+    <p id="say" class="hide" aria-live="polite" aria-atomic="true">서울에서 군산 선유도까지 3시간 12분</p>
     <h2 id="answer" aria-live="polite" aria-atomic="true">청양휴게소에서 15분 눈 붙이세요</h2>
     <p id="why" aria-live="polite" hidden></p>
     <button type="button" id="retry" class="again" hidden></button>
     <dl id="sum">
       <div><dt><i class="drive"></i>졸음 조심</dt><dd id="sumdrive"><b>없음</b> <span>그냥 가면 59분</span></dd></div>
       
-      <div><dt>도착</dt><dd id="sumend"><b>오후 1:32</b> <span>멈춤 20분 포함</span></dd></div>
+      <div><dt>도착</dt><dd id="sumend"><b>오후 1:32</b> <span>3시간 12분 + 멈춤 20분</span></dd></div>
     </dl>
-    <button type="button" id="back" hidden><b id="backh"></b><small id="backp"></small></button>
-    <button type="button" id="cal" hidden><b>캘린더에 담기</b><small id="calp"></small></button>
  </section>
   </div>
 
@@ -88,6 +87,10 @@
     <button type="button" id="more" aria-expanded="false" hidden></button>
    <p id="gomsg" hidden></p>
   </section>
+  <div id="later">
+    <button type="button" id="back" hidden><b id="backh"></b><small id="backp"></small></button>
+    <button type="button" id="cal" hidden><b>캘린더에 담기</b><small id="calp"></small></button>
+  </div>
   <div id="go"><a id="golink" target="_blank" rel="noopener">카카오맵에서 열기</a></div>
 
   <section id="mate" aria-labelledby="mateh" hidden>

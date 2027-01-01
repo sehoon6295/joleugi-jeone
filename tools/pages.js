@@ -149,7 +149,7 @@ function makePages({ template, conf, said, data }) {
     html = fill(html, 'from', `<option>${esc(data.origins[from])}</option>`);
     html = fill(html, 'answer', answer);
     html = fill(html, 'sumdrive', two(left ? dur(left) : '없음', plain ? `그냥 가면 ${long(plain)}` : '눈 안 붙여도 돼요'));
-    return fill(html, 'sumend', two(time(WHO.dep + r.min + n * Engine.REST), n ? `멈춤 ${dur(n * Engine.REST)} 포함` : '멈춤 없음'));
+    return fill(html, 'sumend', two(time(WHO.dep + r.min + n * Engine.REST), `${dur(r.min)}${n ? ` + 멈춤 ${dur(n * Engine.REST)}` : ', 멈춤 없음'}`));
   };
   // 졸음 지도의 수와 고른 곳, 이번 주 새 목적지. 지도 그림은 reach.js 가 그린다
   const mapped = (html) => {
