@@ -541,7 +541,7 @@
     const own = all.some((m) => m.own) ? all.filter((m) => m.own) : all, like = [...own].sort((p, q) => Math.abs(p.x - far) - Math.abs(q.x - far))[0];
     const list = like ? [like, ...own.filter((m) => m !== like).sort((p, q) => p.x - q.x).slice(0, 2)] : [];
     for (const m of list) {
-      if (here.routes[m.id]) continue;
+      if (routesOf(m.id)) continue;
       await new Promise((ok) => setTimeout(ok, 1200));
       if (id !== job) return;
       try { await routeHere(m.id); } catch (e) { break; }
@@ -566,7 +566,7 @@
     fillTo();
     if ($('to').value === to) render(); else choose(false);
   }
-  const routesOf = (p) => (home ? backOf(p) : $('from').value === 'here' ? here && here.routes[p] : data.routes[`${$('from').value}-${p}`]);
+  const routesOf = (p) => (home ? backOf(p) : $('from').value === 'here' ? here && (here.routes[p] || (here.map[p] && [here.map[p]])) : data.routes[`${$('from').value}-${p}`]);
   const current = () => routesOf($('to').value) || [];
 
   // ---- 돌아오는 길 ----
@@ -583,7 +583,7 @@
       try { b.got = await b.ask; } catch (e) { delete backs[from]; throw e; }
       return;
     }
-    const spot = here, j = await getJson(Engine.osrmUrl(data.places[to].at, spot.at), 20000, SAY.back);
+    const spot = here, j = await osrm(Engine.osrmUrl(data.places[to].at, spot.at), SAY.back);
     if (!j.routes || !j.routes.length) throw fail(SAY.back);
     const a = Engine.analyze(j.routes[0], rests || []);
     delete a.debug;
@@ -715,14 +715,52 @@
       (e) => no(fail(e.code === 1 ? SAY.denied : SAY.noPlace)),
       { timeout: 15000, maximumAge: 60000 });
   });
+  async function getRests() {
+    if (rests) return;
+    // 눈 붙일 곳 목록이 없어도 길은 보여 준다
+    try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw })); } catch (e) { rests = null; }
+  }
+  // 졸음 지도에 그릴 길. 가까운 곳부터 FAN곳씩 묶어 묻고, 받는 대로 지도에 더한다. 길찾기 서버에는 1초에 한 번보다 드물게 묻는다.
+  const FAN = 16;
+  const fromHere = (p) => data.places[p].jeju === here.jeju && Engine.dist(here.at, data.places[p].at) > 3000;
+  async function askMap() {
+    const spot = here;
+    if (!spot || spot.asking || spot.done) return;
+    const again = spot.bad;
+    spot.asking = true; spot.bad = false;
+    const far = (p) => Engine.dist(spot.at, data.places[p].at), todo = Object.keys(said.places).filter((p) => fromHere(p) && !(p in spot.map)).sort((p, q) => far(p) - far(q));
+    const tell = () => { if (here === spot && $('from').value === 'here') drawReach(); };
+    if (again) tell();
+    try {
+      await getRests();
+      while (todo.length) {
+        const ids = todo.splice(0, FAN), url = Engine.fanUrl(spot.at, ids.map((p) => data.places[p].at));
+        // 공개 서버가 가끔 답을 멈춰, 붐빈다고 한 때가 아니면 한 번은 다시 묻는다
+        const got = Engine.fan(await osrm(url, SAY.noRoute, 8000).catch((e) => { if (e.say === SAY.crowded || $('from').value !== 'here') throw e; return osrm(url, SAY.noRoute, 16000); }), ids.length);
+        for (let i = 0; i < ids.length; i++) {
+          const a = got[i] && Engine.analyze(got[i], rests || []);
+          if (a) delete a.debug;
+          spot.map[ids[i]] = a;
+          await new Promise((ok) => setTimeout(ok)); // 화면이 멈추지 않게 나눠서 한다
+        }
+        if ($('from').value !== 'here') return;
+        if (todo.length) tell();
+      }
+      spot.done = true;
+    } catch (e) { spot.bad = true; } finally { spot.asking = false; }
+    tell();
+  }
+  let lane = Promise.resolve(), sent = 0;
+  function osrm(url, text, ms = 20000) { // 앞의 물음이 끝난 뒤에, 그리고 앞의 물음에서 1.1초가 지난 뒤에 묻는다
+    const p = lane.then(() => new Promise((ok) => setTimeout(ok, Math.max(0, sent + 1100 - Date.now())))).then(() => { sent = Date.now(); return getJson(url, ms, text); });
+    lane = p.catch(() => {});
+    return p;
+  }
   async function routeHere(to) {
     if (here.routes[to]) return;
-    const spot = here, j = await getJson(Engine.osrmUrl(spot.at, data.places[to].at), 20000, SAY.noRoute);
+    const spot = here, j = await osrm(Engine.osrmUrl(spot.at, data.places[to].at), SAY.noRoute);
     if (!j.routes || !j.routes.length || j.waypoints[0].distance > 3000) throw fail(SAY.noRoad);
-    if (!rests) {
-      // 눈 붙일 곳 목록이 없어도 길은 보여 준다
-      try { rests = (await getJson('data/rests.json', 10000, '')).map(([n, x, y, on, hw]) => ({ n, p: [x, y], on, hw })); } catch (e) { rests = null; }
-    }
+    await getRests();
     spot.routes[to] = j.routes.slice(0, 2).map((r) => { const a = Engine.analyze(r, rests || []); delete a.debug; return a; });
   }
   async function choose(relocate) {
@@ -744,12 +782,13 @@
     note(NOTE);
     try {
       if (relocate || !here) {
+        const was = here;
         here = null;
         busy(true, '지금 있는 곳을 찾고 있어요.');
         const at = await locate();
         if (id !== job) return;
         if (at[0] < 124.5 || at[0] > 131 || at[1] < 33 || at[1] > 38.7) throw fail('한국 안에서만 쓸 수 있어요. 도시를 골라 주세요.');
-        here = { at, jeju: at[1] < 33.7 ? 1 : 0, routes: {} };
+        here = was && `${was.at}` === `${at}` ? was : { at, jeju: at[1] < 33.7 ? 1 : 0, routes: {}, map: {} }; // map: 졸음 지도에 그릴 길
         fillTo();
       }
       busy(true, '지금 있는 곳에서 가는 길을 계산하고 있어요.');
@@ -810,8 +849,10 @@
     const getLines = (city) => (lineFiles[city] ??= getJson(`data/lines-${city}.json`, 15000, '')).catch((e) => { delete lineFiles[city]; throw e; });
     const getLand = () => getJson('data/relief.json', 15000, '');
     reach ??= Reach({ data, said, news: newcomers(), points, dur, load: { lines: getLines, land: getLand, soon: () => getLines(lastFrom).catch(() => {}) },
-      go: (to) => { cameFrom = null; if (!open(to, lastFrom)) return; choose(false); goTop('trip'); $('tobtn').focus({ preventScroll: true }); } });
-    reach.draw({ from: lastFrom, dep: depMin(), up: upAt(), sleep, when: oclock(depMin()), no: sleep < TOO_LITTLE || upAt() >= TOO_LONG });
+      go: (to) => { cameFrom = null; if ($('from').value === 'here') $('to').value = to; else if (!open(to, lastFrom)) return; choose(false); goTop('trip'); $('tobtn').focus({ preventScroll: true }); } });
+    const own = $('from').value === 'here' && here;
+    reach.draw({ from: own ? `${own.at}` : lastFrom, name: own ? '내 위치' : data.origins[lastFrom], jeju: own ? !!own.jeju : lastFrom === 'jeju',
+      road: (p) => (own ? own.map[p] : (data.routes[`${lastFrom}-${p}`] || [])[0]), own: own && { at: own.at, ask: askMap, wait: !own.done && !own.bad, bad: !!own.bad }, dep: depMin(), up: upAt(), sleep, when: oclock(depMin()), no: sleep < TOO_LITTLE || upAt() >= TOO_LONG });
   }
   function pickRoute(i) {
     route = current()[i]; stops.clear(); auto = true; showAll = false; aside = null;
@@ -862,7 +903,7 @@
   }
   function fillTo() {
     const from = $('from').value, keep = $('to').value, ids = Object.keys(data.places).filter((p) => (from === 'here'
-      ? data.places[p].jeju === here.jeju && Engine.dist(here.at, data.places[p].at) > 3000
+      ? fromHere(p)
       : data.routes[`${from}-${p}`]));
     // 이번 주 AI가 추천한 곳만, 물어본 질문별로 묶는다. 자료를 못 받았으면 모두 보여 준다.
     const picked = said ? Object.keys(said.places).filter((p) => ids.includes(p)) : ids, groups = new Map();

@@ -113,6 +113,25 @@
   }
 
   const osrmUrl = (a, b) => `https://router.project-osrm.org/route/v1/driving/${a};${b}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2&steps=true`;
+  // 한 곳에서 여러 곳까지의 길을 한 번에 묻는다. 길찾기 서버에 여러 번 묻지 않도록 출발지, 가, 출발지, 나... 를 잇는 길 하나로 묻고 가는 구간만 쓴다.
+  const fanUrl = (a, list) => `https://router.project-osrm.org/route/v1/driving/${list.map((b) => `${a};${b}`).join(';')}?overview=full&geometries=polyline6&annotations=duration&steps=true&continue_straight=false`;
+  function fan(j, count) { // 길이 없거나 배를 타는 곳은 null
+    const s = j.routes[0].geometry, g = [];
+    for (let i = 0, x = 0, y = 0; i < s.length;) {
+      const next = () => { let v = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; v |= (c & 31) << k; k += 5; } while (c > 31); return v & 1 ? ~(v >> 1) : v >> 1; };
+      y += next(); x += next();
+      g.push([x / 1e6, y / 1e6]);
+    }
+    const out = [];
+    let at = 0;
+    j.routes[0].legs.forEach((leg, i) => {
+      const n = leg.annotation.duration.length;
+      if (i % 2 === 0) out.push(j.waypoints[i + 1].distance > 3000 || leg.steps.some((x) => x.mode === 'ferry') ? null : { duration: leg.duration, distance: leg.distance, geometry: { coordinates: g.slice(at, at + n + 1) }, legs: [leg] });
+      at += n;
+    });
+    if (at !== g.length - 1 || out.length !== count) throw new Error('길 나누기');
+    return out;
+  }
 
   // ---- 졸음의 높이 ----
   const REST = 20; // 한 번 멈추는 시간(분). 15분 눈 붙이고, 잠들고 깨는 데 5분을 더 둔다
@@ -311,5 +330,5 @@
     const ids = Object.keys(up).filter((p) => road(p) && said.places[p]).sort((p, q) => more(q) - more(p)).slice(0, 3);
     return { ids, count: ids.length, fresh: false };
   }
-  global.Engine = { oclock, leaveWhen, picked, newcomers, mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
+  global.Engine = { oclock, leaveWhen, picked, newcomers, mates, easier, plan, leaveBy, VIA, WORTH, LEFT, score, analyze, osrmUrl, fanUrl, fan, dist, debt, REST, LONG_UP, TOO_LONG, drowsyCut, dayPart, drowsy, long, total, strain };
 })(window);

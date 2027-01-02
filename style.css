@@ -161,7 +161,7 @@ i.drive { background: var(--drive); }
 .key i.ln.drive { background: var(--drive); }
 .key i.dots { width: 18px; height: 3px; border-radius: 0; background: radial-gradient(circle, var(--drive) 1.3px, transparent 1.6px) 0 50% / 6px 3px; }
 .key i.small { background: transparent; border: 1.5px solid var(--dot); }
-#later[data-wait], [data-busy] :is(#answer, #why, #sum, #picked, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
+#later[data-wait], #reach[data-wait] :is(#reachcount dd, #reachfresh, #reachgo, .src), [data-busy] :is(#answer, #why, #sum, #picked, #back, #cal, #mate, #scene, #stage, #both, .key, .near) { opacity: .25; }
 [data-busy] #go { visibility: hidden; }
 [data-fail] :is(#go, .show, .near, #sum, #picked, #back, #cal, #ai, #reach) { display: none; }
 

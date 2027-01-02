@@ -9,7 +9,7 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   const C = { road: '#3d9c7b', far: '#b9dccd', go: '#f6c631', dot: '#8fc8b2', ink: '#fff', halo: '#0a5a40', nap: '#d9efe5', fresh: '#ff8a5c' };
   const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let list = [], from = '', pick = null, mine = false, land = null, base = null, shape = null, W = 0, H = 0, D = 1, X, Y, raf = 0, near = false, shown = false, job = 0, last = null;
+  let list = [], from = '', seen = false, pick = null, mine = false, land = null, base = null, shape = null, W = 0, H = 0, D = 1, X, Y, raf = 0, near = false, shown = false, job = 0, last = null;
 
   // 눈 붙일 곳을 골라 본다. 길마다 수십 ms가 걸려 화면이 멈추지 않게 나눠서 하고, 한 번 구한 것은 다시 쓴다
   const known = new Map(), NUM = ['', '한', '두', '세', '네', '다섯'];
@@ -41,7 +41,7 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   const fit = () => {
     W = box.clientWidth; H = box.clientHeight; D = Math.min(3, devicePixelRatio || 1);
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
-    const [x0, y0, x1, y1] = from === 'jeju' ? JEJU : MAIN, c = Math.cos(((y0 + y1) / 2) * Math.PI / 180), pad = 14;
+    const [x0, y0, x1, y1] = last.jeju ? JEJU : MAIN, c = Math.cos(((y0 + y1) / 2) * Math.PI / 180), pad = 14;
     const s = Math.min((W - 2 * pad) / ((x1 - x0) * c), (H - 2 * pad) / (y1 - y0));
     X = (x) => W / 2 + (x - (x0 + x1) / 2) * c * s; Y = (y) => H / 2 - (y - (y0 + y1) / 2) * s;
     base = null;
@@ -85,7 +85,7 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
     for (const t of list) stroke(c, t.p, 0, t.p.length, C.road, 2);
   }
   function paint() {
-    if (!land || !list.length || !list[0].p || !W) return;
+    if (!land || !W || (!list.length && !last.own) || list.some((t) => !t.p)) return;
     if (!base) ready();
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, cv.width, cv.height); k.drawImage(base, 0, 0);
     k.scale(D, D); k.lineCap = k.lineJoin = 'round';
@@ -104,7 +104,7 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
       else if (half(t)) dot(t.x, t.y, 4 * s, '#fff', C.halo, 1.5 * s);
       else dot(t.x, t.y, 3 * s, C.halo, C.dot, 1.5);
     }
-    const o = list[0].p[0], ox = X(o[0]), oy = Y(o[1]);
+    const o = last.own ? last.own.at : list[0].p[0], ox = X(o[0]), oy = Y(o[1]);
     dot(ox, oy, 6 * s, '#fff', C.halo, 3);
     // 이름: 고른 곳, 새로 나온 곳, 졸음 없이 가는 곳 가운데 먼 곳부터. 겹치면 적지 않는다
     const used = [], hit = (a, m = 0) => used.some((b) => a[0] - m < b[2] && a[2] + m > b[0] && a[1] - m < b[3] && a[3] + m > b[1]);
@@ -121,13 +121,15 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
     used.push([ox - 7, oy - 7, ox + 7, oy + 7]);
     const size = W > 560 ? 15 : 13;
     if (on) write(on.short, on.x, on.y, size + 1, C.ink, true);
-    write(data.origins[from], ox, oy, size + 2, C.ink, true);
+    write(last.name, ox, oy, size + 2, C.ink, true);
     for (const t of list.filter((q) => q !== on && (q.fresh || lit(q))).sort((a, b) => lit(b) - lit(a) || b.fresh - a.fresh || b.min - a.min)) write(t.short, t.x, t.y, size, lit(t) ? C.ink : '#d5ebe1');
     for (const t of list.filter((q) => q !== on && !q.fresh && half(q)).sort((a, b) => b.ai - a.ai)) write(t.short, t.x, t.y, size - 1, '#d5ebe1', false, W > 560 ? 2 : 7); // 눈 붙이고 가는 곳은 AI가 많이 추천한 곳부터, 자리가 넉넉할 때만
   }
   function run() {
     cancelAnimationFrame(raf);
-    if (!near || !list.length || !list[0].p) return;
+    if (!near) return;
+    if (!list.length) { paint(); return; } // 내 위치에서 가는 길을 기다리는 동안에는 땅과 내 위치만 그린다
+    if (list.some((t) => !t.p)) return;
     const ms = still.matches ? 0 : shown ? 700 : 1500, was = list.map((t) => [t.f, t.w]), t0 = performance.now(), far = Math.max(...list.map((t) => t.min));
     shown = true;
     const step = (now) => {
@@ -163,56 +165,65 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   }
   const choose = (id) => { pick = id; mine = true; card(); paint(); };
 
-  // 지도를 받지 못했을 때만 까닭과 단추를 적는다
-  function fell(on) {
+  // 지도나 길을 받지 못했을 때만 까닭과 단추를 적는다
+  function fell(on, why = '지도를 불러오지 못했어요. ', again = shapes) {
     const p = $('reachfail'), b = document.createElement('button');
-    b.type = 'button'; b.className = 'again'; b.textContent = '다시 불러오기'; b.onclick = shapes;
-    p.replaceChildren(...(on ? ['지도를 불러오지 못했어요. ', b] : []));
-    p.hidden = !on; box.hidden = on;
+    b.type = 'button'; b.className = 'again'; b.textContent = '다시 불러오기'; b.onclick = again;
+    p.replaceChildren(...(on ? [why, b] : []));
+    p.hidden = !on; box.hidden = on && again === shapes;
   }
   async function shapes() {
     const id = ++job, city = from;
     try {
-      const [l, r] = await Promise.all([shape && shape.city === city ? shape : load.lines(city).then((v) => ({ city, v })), land || load.land()]);
+      const [l, r] = await Promise.all([last.own ? null : shape && shape.city === city ? shape : load.lines(city).then((v) => ({ city, v })), land || load.land()]);
       if (id !== job) return;
-      shape = l; land = r;
-      for (const t of list) t.p ??= points(l.v[t.id][0]);
-      fell(false);
+      if (l) shape = l;
+      land = r;
+      for (const t of list) t.p ??= points(l ? l.v[t.id][0] : t.r.line);
+      if (!last.own || !last.own.bad) fell(false); else box.hidden = false;
       fit();
-      try { await document.fonts.load(`700 14px ${FONT}`, list.map((t) => t.short).join('') + data.origins[city]); } catch (e) { /* 기본 글꼴로 적는다 */ }
+      try { await document.fonts.load(`700 14px ${FONT}`, list.map((t) => t.short).join('') + last.name); } catch (e) { /* 기본 글꼴로 적는다 */ }
       if (id === job) run();
     } catch (e) { if (id === job) fell(true); }
   }
 
-  // who: { from, dep, up, sleep }, no: 잠이 모자라 운전을 말리는 때
+  // who: { from, name, jeju, road, dep, up, sleep }, no: 잠이 모자라 운전을 말리는 때
+  // own: 내 위치에서 떠날 때만 있다. 길을 그때그때 받으므로 wait인 동안 draw를 여러 번 부르고, 그때마다 새로 받은 길을 더한다
   function draw(who) {
     last = who;
     const swap = who.from !== from;
-    if (swap) {
-      from = who.from; shown = false; mine = false; cancelAnimationFrame(raf);
-      box.toggleAttribute('data-jeju', from === 'jeju');
-      list = Object.keys(said.places).filter((id) => data.routes[`${from}-${id}`]).map((id) => {
-        const r = data.routes[`${from}-${id}`][0], name = data.places[id].name;
+    if (swap) { from = who.from; shown = false; mine = false; list = []; turn++; job++; cancelAnimationFrame(raf); box.toggleAttribute('data-jeju', who.jeju); }
+    const add = Object.keys(said.places).filter((id) => who.road(id) && !list.some((t) => t.id === id));
+    if (add.length) {
+      list = list.concat(add.map((id) => {
+        const r = who.road(id), name = data.places[id].name;
         return { id, r, name, short: name.replace(/ 야영장$/, '').replace(/^(부산|인천|태안|거제|여수|단양|강릉|고성|보령|울산) /, ''), min: r.min, fresh: news.ids.includes(id), ai: said.places[id].n, f: 0, w: 0, by: 0, nap: false };
-      }).sort((a, b) => a.min - b.min);
+      })).sort((a, b) => a.min - b.min);
       $('reachpos').max = list.length - 1;
+    }
+    $('reach').toggleAttribute('data-wait', !list.length); $('reachgo').inert = !list.length;
+    if (who.own) {
+      if (seen && who.own.wait) who.own.ask();
+      fell(who.own.bad, `${list.length ? '더 먼 곳까지' : '내 위치에서'} 가는 길을 불러오지 못했어요. `, () => { fell(false); who.own.ask(); });
+      if (!list.length) { $('reachsay').textContent = who.own.bad ? '' : '내 위치에서 가는 길을 계산하고 있어요'; if (near) shapes(); return; }
     }
     for (const t of list) {
       const h = Engine.long(Engine.drowsy(t.r, who), Engine.drowsyCut, 5)[0], awake = Engine.TOO_LONG - who.up; // 20시간 넘게 깨어 있게 되는 자리
       t.a = who.no ? 0 : Math.max(0, Math.min(h ? h.a : t.min, awake)); t.ok = !who.no && !h && awake > t.min; t.to = t.ok ? 1 : t.a / t.min;
     }
-    $('reachsay').textContent = who.no ? '오늘은 운전하지 마세요. 자고 나서 출발하세요' : `${data.origins[from]}에서 ${who.when}에 떠날 때, AI 추천 여행지 ${list.length}곳`;
+    $('reachsay').textContent = who.no ? '오늘은 운전하지 마세요. 자고 나서 출발하세요' : who.own && who.own.wait ? `내 위치에서 가는 길 ${list.length}곳, 더 계산하고 있어요`
+      : `${who.name}에서 ${who.when}에 떠날 때, AI 추천 여행지 ${list.length}곳`;
     for (const t of list) { t.nap = false; if (t.w > t.to) t.by = t.w; }
     for (const b of $('reachsleep').children) b.setAttribute('aria-pressed', +b.value === who.sleep);
     if (!mine || !list.some((t) => t.id === pick)) pick = (farthest() || list[0]).id;
-    if (swap) {
+    if (add.length) {
       const all = list.filter((t) => t.fresh).sort((a, b) => b.ai - a.ai);
       $('reachfresh').hidden = !all.length;
       $('reachnew').replaceChildren(...all.flatMap((t, i) => { const a = document.createElement('a'); a.href = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[t.id].e)}`; a.textContent = t.name; return i ? [', ', a] : [a]; }));
     }
     card();
     count();
-    if (near) { if (swap || !list[0].p) shapes(); else run(); sort(); }
+    if (near) { if (swap || list.some((t) => !t.p)) shapes(); else run(); sort(); }
   }
 
   $('reachlead').textContent = news.fresh ? '이번 주 새로 나온 곳' : '지난주보다 추천이 는 곳';
@@ -226,7 +237,8 @@ window.Reach = ({ data, said, news, load, points, dur, go }) => {
   $('reachpos').oninput = () => choose(list[+$('reachpos').value].id);
   $('reachgo').onclick = () => go(pick);
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); load.soon(); } }, { rootMargin: '900px' }).observe($('reach'));
-  new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); near = true; if (list.length) { shapes(); sort(); } } }, { threshold: 0.25 }).observe($('reachframe'));
+  new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); near = true; if (last) { shapes(); if (list.length) sort(); } } }, { threshold: 0.25 }).observe($('reachframe'));
+  new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); seen = true; if (last && last.own && last.own.wait) last.own.ask(); } }).observe($('reach')); // 길은 지도가 보일 때 묻는다
   new ResizeObserver(() => { if (land && box.clientWidth && Math.abs(box.clientWidth - W) > 1) { fit(); paint(); } }).observe(box);
   return { draw };
 };
