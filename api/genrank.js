@@ -5,7 +5,7 @@
 // 매주 월요일과 수요일에 .github/workflows/weekly.yml 이 돌린다.
 // 받은 응답은 .cache/genrank/<주>/ 에 두어 같은 주를 두 번 받지 않는다. 답 원문이라 저장소에는 올리지 않는다.
 // 실패하면 data/genrank.json 을 건드리지 않아 앱은 지난주 자료로 돈다.
-// 질문, 장소, 운전과 졸음을 찾는 낱말은 tools/places.json 에 있다.
+// 질문, 장소, 운전과 졸음, 차로 가는 시간과 걷는 시간을 찾는 말은 tools/places.json 에 있다.
 const API = 'https://www.genrank.com/api/v2';
 
 async function callApi(path, key, pause = 2200) {
@@ -42,7 +42,7 @@ function freshPlaces(conf, places, past) {
 
 // 답을 센다. results 는 질문 slug 마다 /questions/{slug}/results 의 응답이다.
 function countAnswers(conf, week, results, before) {
-  const words = { total: 0, drive: 0, drowsy: 0, sick: 0, ship: 0 }, seen = {}, sum = {}, found = {}, asked = {}, notes = [];
+  const words = { total: 0, drive: 0, drowsy: 0, road: 0, walk: 0, sick: 0, ship: 0 }, seen = {}, sum = {}, found = {}, asked = {}, notes = [];
   const has = (pattern, text) => new RegExp(pattern, 'i').test(text);
   for (const [slug, group] of Object.entries(conf.questions)) {
     const res = results[slug];
@@ -66,11 +66,13 @@ function countAnswers(conf, week, results, before) {
       found[id] = { slug, group, title, n, total, e };
     }
     asked[slug] = { title, total, counts, sets };
-    // 답 원문에서 운전이나 졸음이라는 말이 나온 답을 센다. ship 은 뱃멀미만 말한 답이다.
+    // 답 원문에서 운전이나 졸음이라는 말이 나온 답을 센다. road 는 차로 가는 시간을 적은 답, walk 는 눈꽃 산 답 가운데 산에서 걷는 시간을 적은 답, ship 은 뱃멀미만 말한 답이다.
     for (const { response_text: text } of answers) {
       words.total++;
       if (has(conf.drive, text)) words.drive++;
       if (has(conf.drowsy, text)) words.drowsy++;
+      if (has(conf.road, text)) words.road++;
+      if (slug === conf.walkIn && has(conf.walk, text)) words.walk++;
       if (!has(conf.sick, text)) continue;
       words.sick++;
       if (!has(conf.sick, text.replace(new RegExp(conf.ship, 'gi'), ''))) words.ship++;

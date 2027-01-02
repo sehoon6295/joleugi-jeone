@@ -73,17 +73,20 @@ function makePages({ template, conf, said, data, backs }) {
   const source = (a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">GenRank.com “${esc(a.q.title)}”</a>`;
   // 그 장소의 GenRank 페이지
   const spot = (id, text) => (said.places[id] && said.places[id].e ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(said.places[id].e)}">${esc(text)}</a>` : esc(text));
-  // 첫 화면 맨 위 문장: AI 답 원문에 운전이나 졸음이라는 말이 나온 수가 먼저이고, 차로 오래 걸리는 곳을 추천한 답의 수를 그 뒤에 적는다
+  // 첫 화면 맨 위 문장: 눈꽃 산 답은 산에서 걷는 시간을 적는데, 차로 가는 시간이나 졸음을 적은 답은 없다는 것. 센 값은 api/genrank.js 의 words 이다.
+  // 걷는 시간을 적은 답이 2편이 안 되거나 차로 가는 시간을 적은 답이 더 많은 주에는 운전과 졸음이라는 말이 나온 수만 적는다
   const drives = Object.keys(said.places).map((id) => (data.routes[`seoul-${id}`] || [])[0]).filter(Boolean), sleepy = drives.filter((r) => Engine.strain(r, WHO)).length;
-  // has 가 참인 곳을 하나라도 추천한 답의 수. together 에는 두 곳 이상 추천한 답만 있으므로, counts 에서 그만큼을 뺀 나머지는 한 곳만 추천한 답이다.
-  const answers = (has) => Object.values(said.questions).reduce((n, q) => n + q.together.filter((ids) => ids.some(has)).length
-    + Object.entries(q.counts).filter(([id]) => has(id)).reduce((m, [id, c]) => m + c - q.together.filter((ids) => ids.includes(id)).length, 0), 0);
-  // 서울에서 차로 FAR 분이 넘는 곳을 하나라도 추천한 답의 수. 교통 정체를 뺀 운전 시간만 보므로 졸음 계산과 상관없다
-  const FAR = 180, distant = (id) => { const r = (data.routes[`seoul-${id}`] || [])[0]; return !!r && r.min > FAR; }, away = answers(distant);
   const news = Engine.newcomers(said, data), newIds = drives.length ? news.ids.filter((id) => data.routes[`seoul-${id}`]) : [];
+  const w = said.words, trek = said.questions[conf.walkIn], walks = !!trek && w.walk >= 2 && w.walk > w.road;
+  const shown = (walks && asks.find((a) => a.slug === conf.walkIn)) || asks[0]; // 출처에 이름을 적을 질문
+  const none = '<b>한&nbsp;편도 없었어요</b>';
+  const missing = () => {
+    if (walks) return `${esc(conf.questions[conf.walkIn])} AI 답 ${trek.total}편 중 <b>${w.walk}편</b>은 산에서 걷는 시간을 적었어요. ${w.road ? `차로 가는 시간을 적은 답은 ${w.total}편 중 <b>${w.road}편</b>뿐이었어요` : `차로 가는 시간${w.drowsy ? '을' : '이나 졸음을'} 적은 답은 ${w.total}편 중 ${none}`}.`;
+    return `여행지를 추천한 AI 답 ${w.total}편에 ${w.drive || w.drowsy ? `“운전”이라는 말은 <b>${w.drive}편</b>, “졸음”은 <b>${w.drowsy}편</b>에만 나왔어요` : '“운전”도 “졸음”도 <b>한&nbsp;번도 없었어요</b>'}.`;
+  };
   const homeLine = () => (sleepy ? `
-  <p id="fact">여행지를 추천한 AI 답 ${said.words.total}편에 ${said.words.drive || said.words.drowsy ? `“운전”이라는 말은 <b>${said.words.drive}편</b>, “졸음”은 <b>${said.words.drowsy}편</b>에만 나왔어요` : '“운전”도 “졸음”도 <b>한&nbsp;번도 없었어요</b>'}. ${away ? `그런데 <b>${away}편</b>은 서울에서 차로 ${FAR / 60}시간이 넘는 곳을 추천했어요. ` : ''}<a href="#reach">졸음 지도${news.fresh && newIds.length ? `와 새 목적지 ${newIds.length}곳` : ''} 보기</a></p>
-  <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${asks[0].slug}">GenRank.com ${esc(asks[0].label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
+  <p id="fact">${missing()} <a href="#reach">졸음 지도${news.fresh && newIds.length ? `와 새 목적지 ${newIds.length}곳` : ''} 보기</a></p>
+  <p class="src">출처: <a href="https://www.genrank.com/ko-kr/q/${shown.slug}">GenRank.com ${esc(shown.label)}</a> 등 질문 ${asks.length}개, ${mo}월 ${d}일 주 측정</p>
   ` : '');
   // 그 아래 출처: 질문과 장소의 GenRank 페이지, 측정 주
   const factSrc = (a, ids) => `
@@ -105,7 +108,7 @@ function makePages({ template, conf, said, data, backs }) {
   // "어떻게 계산했나요" 안에서 목록의 기준을 한데 적는 칸. 모든 페이지에 같은 글이 들어간다
   const rule = () => `
         <dt>AI 답을 센 기준</dt>
-        <dd>첫 화면의 ${away}편은 서울에서 차로 ${FAR / 60}시간이 넘는 곳을 하나라도 추천한 답의 수입니다. 교통 정체와 쉬는 시간을 뺀 운전 시간으로 셌고, 졸음 계산은 들어가지 않습니다. 질문별 목록의 졸음은 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상입니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 ${asks.map((a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">${esc(a.label)}</a>`).join(', ')} ${asks.length}개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
+        <dd>${walks ? `첫 화면의 문장은 AI 답 원문에서 셌고, 앱의 졸음 계산은 들어가지 않습니다. ${esc(conf.questions[conf.walkIn])} 답 ${w.walk}편은 산을 걷거나 오르내리는 시간을 적은 답입니다. 차로 가는 시간은 출발지에서 여행지까지 걸리는 시간만 셌고, 배나 곤돌라를 타는 시간은 뺐습니다. ` : ''}질문별 목록의 졸음은 7시간 이상 자고 오전 7시에 일어나, 10시에 출발해 눈 붙이지 않고 갈 때로 계산했습니다. 서울에서 차로 가는 추천지 ${drives.length}곳 중 ${sleepy}곳은 졸리기 쉬운 시간이 5분 이상입니다. 제주와 서울에서 가까운 곳은 세지 않았습니다. 질문은 GenRank.com의 ${asks.map((a) => `<a href="https://www.genrank.com/ko-kr/q/${a.slug}">${esc(a.label)}</a>`).join(', ')} ${asks.length}개이고, 졸음을 따로 묻지는 않았습니다. 새로 나온 목적지는 같은 질문의 지난주 답에 없다가 이번 주 답 2편 이상이 추천한 곳입니다.</dd>
         `;
   // 공유 그림 주소. 공개 주소가 없으면 상대 주소로 적는다. 주가 바뀌면 새로 받아 가게 끝에 주를 붙인다.
   const DRAWN = 5; // 공유 그림의 글이나 계산을 바꿔 다시 그리면 하나 올린다. 주소가 달라져야 카카오톡 같은 곳이 새 그림을 가져간다
