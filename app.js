@@ -138,9 +138,7 @@
       : isShelter(name) ? `<circle cx="${x}" cy="${STOP}" r="3.5" fill="var(--bg)" stroke="var(--dot)" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${STOP}" r="4.5" fill="var(--dot)"/>`; };
     // 고른 눈 붙일 곳을 맨 위에 그린다
     const order = [...route.rests].sort((x, y) => stops.has(x[0]) - stops.has(y[0])).map(spot).join('');
-    const wide = innerWidth > W + 40, cut = Y(0.5).toFixed(1);
-    // 점선의 이름은 점선 위에 적고, 졸음 선이 그 자리를 지나가면 점선 아래로 내린다
-    const low = Y(0.5), hits = (a, b) => view.drive.filter((v, i) => X(i) > L + 6 && X(i) < L + 90 && Y(v) > low + a && Y(v) < low + b).length, over = hits(-22, 0) > hits(4, 24);
+    const wide = innerWidth > W + 40, cut = Y(0.5).toFixed(1); // cut: 여기를 넘으면 졸리기 쉬운 높이
     // 정각마다 시각을 적는다. 멈춘 동안 지난 정각은 그 자리에 적는다. 칸이 좁으면 두 시간마다.
     const ticks = [], gap = (60 * (W - 2 * L)) / Math.max(1, route.min) < 42 ? 2 : 1;
     for (let m = 1, was = Math.floor(depMin() / 60); m < route.min; m++) {
@@ -163,7 +161,6 @@
       <line x1="${L}" x2="${W - L}" y1="${cut}" y2="${cut}" stroke="var(--dot)" stroke-dasharray="3 5" opacity=".7"/>
       ${ticks.map(([x, h]) => `<line x1="${x}" x2="${x}" y1="${BASE}" y2="${BASE + 4}" stroke="var(--dot)"/><text x="${x}" y="${BASE + 18}" text-anchor="middle">${h}시</text>`).join('')}
       ${plain}${draw('drive')}
-      <text x="${L + 10}" y="${(low + (over ? 18 : -7)).toFixed(1)}" class="${over ? '' : 'halo'}">여기부터 조심</text>
       <rect x="0" y="${ROAD - 9}" width="${W}" height="18" rx="${wide ? 9 : 0}" fill="var(--road)"/>
       <line x1="10" x2="${W - 10}" y1="${ROAD}" y2="${ROAD}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="12 10"/>
       ${order}
